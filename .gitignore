@@ -51,3 +51,8 @@ backend/sonar-project.properties
 
 # Estado das ferramentas de design
 .impeccable/
+
+# Arquivos locais de ferramentas de desenvolvimento (ficam so na maquina).
+CLAUDE.md
+.claude/
+docs/superpowers/

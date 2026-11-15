@@ -1,98 +1,100 @@
-# TáEmDia. Sistema de Cobrança Automatizada
+# TáEmDia
 
-> Projeto de Portfólio. Engenharia de Software | Católica SC
-> Autora: Pâmela Baron | 2026
+Cobrança de vendas parceladas pelo WhatsApp, para quem vende no fiado e cobra
+cliente por cliente.
 
----
+> Projeto de Portfólio. Engenharia de Software, Católica SC.
+> Autora: Pâmela Baron, 2026.
 
-## Sobre o Projeto
-
-O **TáEmDia** é um sistema web voltado para pequenos empreendedores, autônomos e prestadores de serviço que realizam cobranças de forma manual e desorganizada, geralmente pelo WhatsApp. A proposta é automatizar esse processo, centralizando o controle de clientes, compras parceladas e vencimentos em um único painel, com envio automático de cobranças via WhatsApp.
-
-O problema foi identificado a partir de um caso real e validado com pesquisa com potenciais usuários, onde **100% dos respondentes realizam vendas parceladas**, **83,3% cobram manualmente pelo WhatsApp** e **83,3% usariam o sistema proposto**.
+No ar em https://taemdia.duckdns.org
 
 ---
 
-## Funcionalidades
+## O problema
 
-| Módulo | O que faz | Situação |
-|---|---|---|
-| **Autenticação** | Login exclusivo via Google OAuth 2.0 + sessão por JWT | ✅ Implementado |
-| **Carteira de Clientes** | Cadastro com histórico de compras, pagamentos e saldo devedor | ✅ Implementado |
-| **Vendas e Parcelas** | Venda parcelada (1 a 60x) com cálculo automático dos vencimentos | ✅ Implementado |
-| **Cobranças Automatizadas** | Envio por WhatsApp conforme a data, além de disparo manual | ✅ Implementado |
-| **Agente de Respostas** | Devedor responde 1/2/3; o sistema registra e alerta o vendedor | ✅ Implementado |
-| **Resumo Diário** | Consolidação do dia enviada ao WhatsApp do vendedor | ✅ Implementado |
-| **Painel Financeiro** | KPIs, gráfico de recebimentos e lista de inadimplentes | ✅ Implementado |
-| **Ranking de Pagadores** | Classificação por comportamento de pagamento | ✅ Implementado |
-| **Templates de Mensagem** | Modelos personalizáveis com variáveis dinâmicas e prévia | ✅ Implementado |
-| **Configurações do Agente** | Antecedência do lembrete, horário do resumo e conexão do WhatsApp | ✅ Implementado |
+Quem vende parcelado por conta própria controla os vencimentos de cabeça, no
+caderno ou numa planilha, e cobra mandando mensagem uma a uma. Toma tempo, e
+cobrar dá vergonha.
 
-### Regras de negócio implementadas
+A ideia saiu de um caso real e foi conferida numa pesquisa com quem vende assim:
 
-- Envio automático apenas em **horário comercial** (08h–20h, horário de Brasília).
-- No máximo **3 mensagens automáticas** por cliente por dia.
-- A resposta **"1. Já paguei" não confirma o pagamento**: a parcela fica *aguardando confirmação* e somente o vendedor dá a baixa no sistema.
-- Canal **unidirecional**: mensagens de texto livre do devedor são ignoradas, com resposta automática padrão.
-- **Isolamento total entre contas**: cada vendedor acessa apenas os próprios dados.
+- todos os que responderam vendem parcelado;
+- 83,3% cobram na mão, pelo WhatsApp;
+- metade tem dificuldade de cobrar sem parecer insistente;
+- 83,3% usariam um sistema como este.
 
----
+Os sistemas que existem (Asaas, Conta Azul, Bling) são feitos para cobrança
+formal, com boleto, ou são ERPs inteiros. Para quem só quer lembrar o cliente
+da parcela, sobram.
 
-## Stack Tecnológica
+## O que o sistema faz
+
+A vendedora cadastra o cliente, registra a venda e diz em quantas vezes. O
+sistema calcula os vencimentos e manda as mensagens pelo WhatsApp dela: um
+lembrete antes, um aviso no dia e a cobrança se atrasar. O cliente responde
+1, 2 ou 3, e ela vê no painel quem pagou, quem prometeu e quem sumiu.
+
+| Parte | O que faz |
+|---|---|
+| Entrada | Login pela conta Google, sem senha para criar |
+| Clientes | Carteira com as compras, os pagamentos e quanto cada um deve |
+| Vendas | Parcelamento de 1 a 60 vezes, com os vencimentos calculados |
+| Cobrança | Mensagens automáticas pelo WhatsApp da vendedora, e o "Cobrar agora" |
+| Respostas | O cliente responde 1, 2 ou 3 e o sistema registra |
+| Mensagens | Textos editáveis, com nome, valor e data preenchidos sozinhos |
+| Painel | Quanto falta receber, quanto entrou no mês e quem está atrasado |
+| Ranking | Quem paga em dia e quem costuma atrasar |
+| Resumo diário | O que aconteceu no dia, enviado para o WhatsApp da vendedora |
+| Assinatura | Sete dias de teste e renovação por Pix, com conferência do comprovante |
+| Monitoramento | Painel da administração: acessos, erros e tempo de resposta |
+
+### Regras que o sistema não deixa quebrar
+
+- Mensagem automática só sai em **horário comercial** (8h às 20h, em Brasília).
+- No máximo **três mensagens automáticas por cliente por dia**.
+- **"Já paguei" não dá baixa.** A parcela fica esperando a vendedora conferir.
+- **Cada vendedora conecta o próprio número.** A resposta do cliente só mexe na
+  carteira de quem cobrou.
+- **Uma conta nunca vê os dados de outra.**
+
+## Do que é feito
 
 | Camada | Tecnologia |
 |---|---|
-| Frontend | Angular 17 + TypeScript + Angular Material |
-| Backend | Python 3.12 + FastAPI + Pydantic |
-| Banco de Dados | PostgreSQL 16 (SQLAlchemy + Alembic) |
-| Autenticação | Google OAuth 2.0 + JWT |
-| Mensageria | Evolution API (WhatsApp), com modo simulador para desenvolvimento |
+| Interface | Angular 17, TypeScript, Angular Material |
+| API | Python 3.12, FastAPI, Pydantic |
+| Banco | PostgreSQL 16, SQLAlchemy, Alembic |
+| Entrada | Google OAuth 2.0 e JWT |
+| WhatsApp | Evolution API, com um simulador para desenvolver sem celular |
 | Agendamento | APScheduler |
-| Testes | pytest (218 testes, 90% de cobertura) |
-| Execução | Docker + Docker Compose |
+| Execução | Docker e Docker Compose |
 
----
-
-## Estrutura do Projeto
+O backend é organizado em camadas, um pacote por assunto:
+**router** (HTTP) → **service** (regras) → **repository** (banco). O repository
+é a única camada que fala com o banco.
 
 ```
 taemdia/
-├── backend/                     # API em FastAPI (arquitetura em camadas)
+├── backend/
 │   ├── app/
-│   │   ├── core/                # Configuração e segurança (JWT)
-│   │   ├── db/                  # Conexão e base dos modelos
-│   │   └── modules/             # Um pacote por módulo do domínio
-│   │       ├── auth/            # Google OAuth 2.0 + JWT
-│   │       ├── clientes/        # Carteira de clientes
-│   │       ├── vendas/          # Vendas e parcelas
-│   │       ├── cobrancas/       # Motor de cobrança e histórico
-│   │       ├── agente/          # Respostas do devedor, resumo e agendador
-│   │       ├── whatsapp/        # Cliente WhatsApp isolado por interface
-│   │       ├── templates/       # Modelos de mensagem
-│   │       ├── relatorios/      # Dashboard e ranking
-│   │       └── configuracoes/   # Preferências do agente
-│   ├── alembic/                 # Migrations do banco
-│   └── tests/                   # Testes automatizados
-│
-├── frontend/                    # Interface em Angular
+│   │   ├── core/          configuração, relógio e JWT
+│   │   ├── db/            conexão e base dos modelos
+│   │   └── modules/       auth, clientes, vendas, cobrancas, agente, whatsapp,
+│   │                      templates, relatorios, configuracoes, assinatura,
+│   │                      monitoramento
+│   ├── alembic/           migrações do banco
+│   └── tests/
+├── frontend/
 │   └── src/app/
-│       ├── core/                # Serviços, guard e interceptor
-│       └── pages/               # Telas da aplicação
-│
-├── docs/                        # Documentação técnica
-├── docker-compose.yml
-└── COMO-RODAR.md                # Instruções de instalação e execução
+│       ├── core/          serviços, regras e interceptor
+│       └── pages/         as telas
+├── docs/                  documentação técnica
+└── docker-compose.yml
 ```
 
-Cada módulo do backend segue o padrão **router → service → repository**, conforme o
-diagrama de componentes do RFC: o router trata HTTP, o service concentra as regras de
-negócio e o repository é a única camada que acessa o banco.
+## Como rodar
 
----
-
-## Como executar
-
-Pré-requisito: **Docker Desktop**. Com ele instalado:
+Precisa só do **Docker Desktop**:
 
 ```bash
 docker compose up
@@ -100,11 +102,9 @@ docker compose up
 
 - Interface: http://localhost:4200
 - API: http://localhost:8000
-- Documentação interativa da API: http://localhost:8000/docs
+- Documentação da API: http://localhost:8000/docs
 
-O passo a passo completo está em **[COMO-RODAR.md](COMO-RODAR.md)**.
-
----
+O passo a passo está em [COMO-RODAR.md](COMO-RODAR.md).
 
 ## Testes
 
@@ -112,64 +112,47 @@ O passo a passo completo está em **[COMO-RODAR.md](COMO-RODAR.md)**.
 docker compose exec backend pytest
 ```
 
-**218 testes** cobrindo **90%** do backend. Acima da meta de 75% definida no RFC.
-Detalhes em [docs/testes.md](docs/testes.md).
+```bash
+docker compose --profile testes run --rm frontend-testes
+```
 
----
+São 686 testes no backend, cobrindo 95% do código, e 258 no frontend, cobrindo
+75%. As metas eram 75% e 25%. Como os testes são pensados está em
+[docs/testes.md](docs/testes.md).
 
 ## Documentação
 
-| Documento | Conteúdo |
+| Documento | Sobre |
 |---|---|
-| [COMO-RODAR.md](COMO-RODAR.md) | Instalação e execução do projeto |
-| [docs/modelo-de-dados.md](docs/modelo-de-dados.md) | Modelo de dados completo (tabelas e relações) |
+| [COMO-RODAR.md](COMO-RODAR.md) | Instalar e rodar |
+| [docs/convencoes.md](docs/convencoes.md) | As regras que valem para o código inteiro |
+| [docs/zona-morta.md](docs/zona-morta.md) | Erros já cometidos no projeto, e como evitar cada um |
+| [docs/decisoes-tecnicas.md](docs/decisoes-tecnicas.md) | Por que cada escolha foi feita |
+| [docs/modelo-de-dados.md](docs/modelo-de-dados.md) | Tabelas e relações |
 | [docs/testes.md](docs/testes.md) | Estratégia e cobertura de testes |
-| [docs/google-oauth-setup.md](docs/google-oauth-setup.md) | Configuração do login com Google |
-| [docs/whatsapp-conectar.md](docs/whatsapp-conectar.md) | Conexão do número de WhatsApp |
-| [docs/instalacao-ambiente.md](docs/instalacao-ambiente.md) | Preparação do ambiente de desenvolvimento |
+| [docs/whatsapp-conectar.md](docs/whatsapp-conectar.md) | Conectar o número de WhatsApp |
+| [docs/monitoramento.md](docs/monitoramento.md) | Monitor do site e painel da administração |
+| [docs/deploy.md](docs/deploy.md) | Colocar no servidor |
+| [docs/checklist-seguranca.md](docs/checklist-seguranca.md) | O que foi conferido de segurança |
+| [docs/google-oauth-setup.md](docs/google-oauth-setup.md) | Configurar o login com Google |
 
----
+As especificações das partes que não estavam no RFC (assinatura, WhatsApp por
+vendedor e painel de monitoramento) ficam em `docs/especificacoes/`.
 
-## KPIs de Sucesso
+## O que conta como sucesso
 
-- Tempo de resposta da API < 500ms em operações comuns
-- Redução de ≥ 50% no tempo gasto com cobranças manuais
-- Taxa de sucesso no envio automatizado de cobranças > 90%
-- Geração automática de relatórios e dashboard funcional
-- Identificação e ranking automático de clientes inadimplentes
+São as metas definidas no RFC:
 
----
+- a API responde em menos de 500 ms nas operações comuns;
+- o tempo gasto com cobrança manual cai pelo menos pela metade;
+- mais de 90% das cobranças automáticas são entregues;
+- o painel e os relatórios saem sozinhos, sem planilha;
+- os clientes inadimplentes aparecem e são classificados sem trabalho manual.
 
-## Contexto e Problema
+## O que ficou de fora
 
-Microempreendedores e autônomos enfrentam dificuldades reais no controle de cobranças:
-
-- Controle manual via planilhas, fichas físicas ou anotações
-- Cobranças individuais pelo WhatsApp, repetitivas e demoradas
-- Ausência de histórico consolidado e métricas financeiras
-- Dificuldade em cobrar sem parecer insistente (apontada por 50% dos pesquisados)
-
-As soluções existentes no mercado (Asaas, Conta Azul, Bling) são voltadas para cobranças formais ou ERPs completos, não atendendo esse nicho de forma simples e direta.
-
----
-
-## Fora do Escopo
-
-- Autenticação por e-mail e senha (o acesso é exclusivamente via conta Google)
-- Integração com gateways de pagamento, boletos ou Pix automatizado
-- Aplicativo nativo para Android ou iOS (a aplicação é web responsiva)
-- Múltiplos operadores por conta
-- Notificações por e-mail ou SMS
-
----
-
-## Status do Projeto
-
-Em desenvolvimento. Módulos principais implementados e testados.
-
----
-
-## Autora
-
-**Pâmela Baron**
-Projeto de Portfólio. Engenharia de Software, Católica SC. 2026
+- Entrada por e-mail e senha: o acesso é só pela conta Google.
+- Cobrança por boleto ou Pix automático: o sistema lembra, não recebe.
+- Aplicativo para celular: é um site que funciona no celular.
+- Mais de uma pessoa na mesma conta.
+- Aviso por e-mail ou SMS.

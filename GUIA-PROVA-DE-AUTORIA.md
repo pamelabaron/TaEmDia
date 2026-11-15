@@ -510,7 +510,7 @@ resposta completa tem duas partes.
 >
 > Isso vale para o repository de todos os módulos, porque o repository é a
 > **única** camada que toca o banco. É uma convenção do projeto, e está escrita
-> no `CLAUDE.md`.
+> em `docs/convencoes.md`.
 
 **O teste que prova:** `backend/tests/test_api_clientes.py:111`, classe
 `TestIsolamentoEntreContas`. Ele cadastra um cliente com uma conta, cria uma
@@ -860,17 +860,17 @@ bem feita do projeto:
 docker compose exec backend pytest
 ```
 
-Leva cerca de 2 minutos. O resultado esperado: **547 passed**, cobertura
-**92%**.
+Leva cerca de 2 minutos. O resultado esperado: **686 passed** (e 3 pulados), cobertura
+**95%**.
 
 ```bash
 docker compose --profile testes run --rm frontend-testes
 ```
 
-Resultado esperado: **182 de 182 SUCCESS**, Statements **66,3%**.
+Resultado esperado: **258 de 258 SUCCESS**, Statements **75,3%**.
 
-> As metas do playbook são 75% no backend e 25% no frontend. Estou em 92% e
-> 66%. E a meta não é promessa: no frontend ela está configurada em
+> As metas do playbook são 75% no backend e 25% no frontend. Estou em 95% e
+> 75%. E a meta não é promessa: no frontend ela está configurada em
 > `karma.conf.js:35`, e **o comando falha** se a cobertura cair abaixo de 25%. O
 > CI reprova o envio.
 
@@ -1209,7 +1209,7 @@ Espere cerca de 50 segundos.
 docker compose exec backend pytest
 ```
 
-**Resultado esperado:** `547 passed`, e no fim a linha `TOTAL ... 92%`.
+**Resultado esperado:** `686 passed`, e no fim a linha `TOTAL ... 95%`.
 
 ```bash
 docker compose --profile testes run --rm frontend-testes
@@ -1437,9 +1437,9 @@ A resposta boa é direta e sem defensiva:
 **O que você nunca deve dizer:** "a IA que fez isso", "não sei, foi gerado".
 
 **O que torna isso verdade no seu caso, e você deve mencionar:** o projeto tem
-um arquivo `CLAUDE.md` com uma seção chamada "Zona morta", que é uma lista dos
-erros já cometidos no projeto, com a correção de cada um. Ela existe porque cada
-linha ali custou tempo real. Mostrar esse arquivo é mostrar processo.
+um arquivo `docs/zona-morta.md`, que é uma lista dos erros já cometidos no
+projeto, com a correção de cada um. Ele existe porque cada linha ali custou
+tempo real. Mostrar esse arquivo é mostrar processo.
 
 ### Quando você não souber a resposta
 
@@ -1496,7 +1496,7 @@ Marque cada um só depois de ter feito **de verdade**.
 - [ ] Consigo desenhar o diagrama da Parte 1 no papel, sem olhar
 - [ ] Sei dizer de cabeça o que faz cada uma das três camadas do backend
 - [ ] `docker compose up` roda na minha máquina e eu sei que leva 50 segundos
-- [ ] Rodei o Ensaio 1 e vi `547 passed` e `182 SUCCESS`
+- [ ] Rodei o Ensaio 1 e vi `686 passed` e `258 SUCCESS`
 - [ ] Fiz o Ensaio 2 sozinha, sem olhar o guia, e desfiz
 - [ ] Fiz o Ensaio 3 inteiro sozinha, inclusive a pegadinha do banco de testes
 - [ ] Sei explicar por que o status da parcela não é guardado

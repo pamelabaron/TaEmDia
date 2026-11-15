@@ -27,6 +27,8 @@ TITULOS = {
     "docs/testes.md": "Testes",
     "docs/analise-estatica.md": "Análise estática",
     "docs/decisoes-tecnicas.md": "Decisões técnicas",
+    "docs/convencoes.md": "Convenções do projeto",
+    "docs/zona-morta.md": "Zona morta",
     "docs/monitoramento.md": "Monitoramento",
     "docs/deploy.md": "Deploy em produção",
     "docs/deploy-automatico.md": "Deploy automático",
