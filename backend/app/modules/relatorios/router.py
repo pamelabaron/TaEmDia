@@ -2,7 +2,7 @@
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -21,6 +21,7 @@ from app.modules.relatorios.repository import RelatorioDetalhadoRepository, Rela
 from app.modules.relatorios.schemas import DashboardOut, RankingOut, ResumoDoDiaOut
 from app.modules.relatorios.service import RelatorioService
 from app.modules.vendedores.models import Vendedor
+from app.modules.cobrancas.regras import hoje_brasilia
 
 router = APIRouter(prefix="/relatorios", tags=["relatorios"])
 
@@ -39,7 +40,8 @@ def dashboard(
 
 @router.get("/ranking", response_model=RankingOut)
 def ranking(
-    meses: int = 12,
+    # De um mês a cinco anos. Zero ou um número gigante derrubava a conta das datas.
+    meses: int = Query(default=12, ge=1, le=60),
     service: RelatorioService = Depends(get_service),
     vendedor_id: uuid.UUID = Depends(get_current_vendedor_id),
 ):
@@ -55,9 +57,14 @@ def exportar_pdf(
     vendedor_id: uuid.UUID = Depends(get_current_vendedor_id),
 ):
     """Exporta o relatório financeiro do período em PDF (RF: exportar relatório)."""
-    hoje = date.today()
+    hoje = hoje_brasilia()
     desde = desde or hoje.replace(day=1)
     ate = ate or hoje
+    if desde > ate:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="A data inicial precisa vir antes da final.",
+        )
 
     vendedor = db.get(Vendedor, vendedor_id)
     parcelas = RelatorioDetalhadoRepository(db).parcelas_no_periodo(vendedor_id, desde, ate)
@@ -84,8 +91,8 @@ def _dia_valido(dia: date | None) -> date:
     Fica aqui, e não na tela, porque a tela pode ser contornada: quem chamar a
     API direto também esbarra no limite.
     """
-    escolhido = dia or date.today()
-    if not dentro_da_janela(escolhido, date.today()):
+    escolhido = dia or hoje_brasilia()
+    if not dentro_da_janela(escolhido, hoje_brasilia()):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"O resumo cobre apenas os últimos {DIAS_DA_JANELA} dias.",
@@ -96,7 +103,7 @@ def _dia_valido(dia: date | None) -> date:
 @router.get("/resumo/dias", response_model=list[date])
 def dias_do_resumo(_vendedor_id: uuid.UUID = Depends(get_current_vendedor_id)):
     """As datas que o filtro pode oferecer, da mais recente para a mais antiga."""
-    return dias_da_janela(date.today())
+    return dias_da_janela(hoje_brasilia())
 
 
 @router.get("/resumo", response_model=ResumoDoDiaOut)

@@ -5,6 +5,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from ..clientes.regras import formatar_cpf, formatar_telefone
+from ..cobrancas.regras import hoje_brasilia
 
 #: Teto do valor de uma venda. Carnê de loja não passa disso, e o teto pega o
 #: erro de quem digita 50000 quando queria 500,00: sem ele, o agente cobraria
@@ -17,6 +18,16 @@ VALOR_MAXIMO_DA_VENDA = 1_000_000.0
 #: engano de digitação, como o ano 9999 que o calendário aceita calado.
 ANOS_PARA_TRAS = 1
 ANOS_PARA_FRENTE = 5
+
+
+def _mesmo_dia_em(dia: date, ano: int) -> date:
+    """O mesmo dia e mês em outro ano. 29/02 vira 28/02 quando o outro ano não
+    é bissexto: sem isso, a conta estourava e nenhuma venda era aceita no dia
+    29 de fevereiro."""
+    try:
+        return dia.replace(year=ano)
+    except ValueError:
+        return dia.replace(year=ano, day=28)
 
 
 class VendaCreate(BaseModel):
@@ -33,9 +44,9 @@ class VendaCreate(BaseModel):
     @classmethod
     def conferir_data(cls, valor: date) -> date:
         """Data fora da faixa é engano, não carnê (RN-L01)."""
-        hoje = date.today()
-        primeira = hoje.replace(year=hoje.year - ANOS_PARA_TRAS)
-        ultima = hoje.replace(year=hoje.year + ANOS_PARA_FRENTE)
+        hoje = hoje_brasilia()
+        primeira = _mesmo_dia_em(hoje, hoje.year - ANOS_PARA_TRAS)
+        ultima = _mesmo_dia_em(hoje, hoje.year + ANOS_PARA_FRENTE)
         if not primeira <= valor <= ultima:
             raise ValueError(
                 f"A data precisa ficar entre {primeira:%d/%m/%Y} e {ultima:%d/%m/%Y}."

@@ -3,6 +3,7 @@
 Variáveis dinâmicas suportadas nos templates:
   {nome_cliente}  {valor_parcela}  {data_vencimento}  {dias_atraso}
 """
+import re
 import uuid
 
 from app.modules.templates.models import TemplateMensagem
@@ -16,22 +17,22 @@ TEMPLATES_PADRAO = {
     "lembrete": {
         "titulo": "Lembrete de vencimento",
         "corpo": (
-            "Olá {nome_cliente}! 😊 Passando para lembrar que sua parcela de "
-            "{valor_parcela} vence em {data_vencimento}. Qualquer dúvida, estou à disposição."
+            "Oi, {nome_cliente}! Tudo bem? 😊 Só para lembrar que a sua parcela de "
+            "{valor_parcela} vence dia {data_vencimento}."
         ),
     },
     "vencimento": {
         "titulo": "Vence hoje",
         "corpo": (
-            "Olá {nome_cliente}! Sua parcela de {valor_parcela} vence hoje "
-            "({data_vencimento}). Obrigada pela preferência!"
+            "Oi, {nome_cliente}! A sua parcela de {valor_parcela} vence hoje. "
+            "Agradeço a preferência!"
         ),
     },
     "atraso": {
         "titulo": "Parcela em atraso",
         "corpo": (
-            "Olá {nome_cliente}! Consta um valor de {valor_parcela} em aberto desde "
-            "{data_vencimento} ({dias_atraso} dia(s) de atraso). Podemos combinar o pagamento?"
+            "Oi, {nome_cliente}! A parcela de {valor_parcela}, que venceu dia "
+            "{data_vencimento}, ficou em aberto. Conseguimos acertar?"
         ),
     },
 }
@@ -45,14 +46,24 @@ EXEMPLO = {
 }
 
 
+_VARIAVEL = re.compile(r"\{(\w+)\}")
+
+
 def renderizar(corpo: str, contexto: dict) -> str:
     """Substitui as variáveis {chave} pelos valores do contexto. Variáveis
-    desconhecidas são mantidas como estão (não quebra)."""
-    resultado = corpo
-    for chave in VARIAVEIS:
-        if chave in contexto:
-            resultado = resultado.replace("{" + chave + "}", str(contexto[chave]))
-    return resultado
+    desconhecidas são mantidas como estão (não quebra).
+
+    Uma passada só pelo texto: o que entra no lugar de uma variável não é lido
+    de novo. Trocando uma por vez, um cliente cadastrado como "{valor_parcela}"
+    teria o próprio nome substituído pelo valor.
+    """
+    def trocar(achado: re.Match) -> str:
+        chave = achado.group(1)
+        if chave in VARIAVEIS and chave in contexto:
+            return str(contexto[chave])
+        return achado.group(0)
+
+    return _VARIAVEL.sub(trocar, corpo)
 
 
 class TemplateNaoEncontradoError(Exception):
@@ -85,6 +96,10 @@ class TemplateService:
         if not template:
             raise TemplateNaoEncontradoError()
         for campo, valor in dados.model_dump(exclude_unset=True).items():
+            # Nenhum campo da mensagem aceita vazio no banco: um "null"
+            # derrubava a API.
+            if valor is None:
+                continue
             setattr(template, campo, valor)
         self.repo.salvar()
         return template

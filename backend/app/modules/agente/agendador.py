@@ -24,6 +24,8 @@ from app.modules.configuracoes.service import ConfiguracaoService
 from app.modules.relatorios.resumo import numero_do_resumo
 from app.modules.templates.repository import TemplateRepository
 from app.modules.vendedores.models import Vendedor
+from app.modules.monitoramento.repository import MonitoramentoRepository
+from app.modules.monitoramento.service import MonitoramentoService
 from app.modules.whatsapp.client import get_whatsapp_client
 
 logger = logging.getLogger(__name__)
@@ -39,15 +41,16 @@ def job_varredura_cobrancas() -> None:
         return
     db = SessionLocal()
     try:
-        servico = CobrancaService(
-            CobrancaLogRepository(db), CobrancaParcelaRepository(db),
-            TemplateRepository(db), get_whatsapp_client(),
-        )
         config_service = ConfiguracaoService(ConfiguracaoRepository(db))
         for vendedor in _vendedores_ativos(db):
             config = config_service.obter(vendedor.id)
             if not config.envio_auto_global:
                 continue
+            # Cada vendedor cobra pelo próprio WhatsApp (um número por vendedor).
+            servico = CobrancaService(
+                CobrancaLogRepository(db), CobrancaParcelaRepository(db),
+                TemplateRepository(db), get_whatsapp_client(vendedor.id),
+            )
             # Primeiro a fila do que falhou (FE01), depois a varredura. Na
             # ordem inversa, a varredura veria a parcela como já cobrada (a
             # mensagem está na fila) e a fila só andaria na rodada seguinte.
@@ -70,10 +73,6 @@ def job_resumo_diario() -> None:
     agora = agora_brasilia()
     db = SessionLocal()
     try:
-        agente = AgenteService(
-            CobrancaParcelaRepository(db), RespostaRepository(db),
-            CobrancaLogRepository(db), get_whatsapp_client(),
-        )
         config_service = ConfiguracaoService(ConfiguracaoRepository(db))
         for vendedor in _vendedores_ativos(db):
             config = config_service.obter(vendedor.id)
@@ -88,11 +87,30 @@ def job_resumo_diario() -> None:
                 continue
             if abs(config.horario_resumo.minute - agora.minute) > 7:
                 continue
+            # O resumo sai do WhatsApp do próprio vendedor.
+            agente = AgenteService(
+                CobrancaParcelaRepository(db), RespostaRepository(db),
+                CobrancaLogRepository(db), get_whatsapp_client(vendedor.id),
+            )
             enviado = agente.enviar_resumo(vendedor.id, numero, agora.date())
             if enviado:
                 logger.info("Resumo diário enviado para %s", vendedor.google_email)
     except Exception:
         logger.exception("Falha no envio do resumo diário")
+    finally:
+        db.close()
+
+
+def job_limpar_monitoramento() -> None:
+    """Apaga o histórico de acessos com mais de 14 dias (LGPD: guardar só o
+    tempo necessário). Ver docs/especificacoes/painel-de-monitoramento.md."""
+    db = SessionLocal()
+    try:
+        apagadas = MonitoramentoService(MonitoramentoRepository(db)).limpar_antigos()
+        if apagadas:
+            logger.info("Monitoramento: %s requisições antigas apagadas", apagadas)
+    except Exception:
+        logger.exception("Falha na limpeza do monitoramento")
     finally:
         db.close()
 
@@ -115,6 +133,11 @@ def iniciar_agendador() -> BackgroundScheduler:
     sched.add_job(
         job_resumo_diario, CronTrigger(minute="0,15,30,45"),
         id="resumo_diario", replace_existing=True,
+    )
+    # (c) limpeza do monitoramento, de madrugada.
+    sched.add_job(
+        job_limpar_monitoramento, CronTrigger(hour=3, minute=30),
+        id="limpeza_monitoramento", replace_existing=True,
     )
     sched.start()
     _scheduler = sched

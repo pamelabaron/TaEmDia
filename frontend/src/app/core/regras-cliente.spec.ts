@@ -101,12 +101,12 @@ describe('Telefone (RN-C01)', () => {
 });
 
 describe('Telefone na tela', () => {
-  it('mostra celular como 55 (47) 99999-0000', () => {
-    expect(formatarTelefone('5547999990000')).toBe('55 (47) 99999-0000');
+  it('mostra celular como (47) 99999-0000, sem o 55', () => {
+    expect(formatarTelefone('5547999990000')).toBe('(47) 99999-0000');
   });
 
-  it('mostra fixo como 55 (47) 3333-0000', () => {
-    expect(formatarTelefone('554733330000')).toBe('55 (47) 3333-0000');
+  it('mostra fixo como (47) 3333-0000', () => {
+    expect(formatarTelefone('554733330000')).toBe('(47) 3333-0000');
   });
 
   it('não inventa formato brasileiro para número de fora', () => {

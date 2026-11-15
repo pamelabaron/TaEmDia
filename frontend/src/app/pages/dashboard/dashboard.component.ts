@@ -9,6 +9,7 @@ import { Dashboard, DashboardService } from '../../core/dashboard.service';
 import { EsqueletoComponent } from '../../core/esqueleto.component';
 import { EstadoErroComponent } from '../../core/estado-erro.component';
 import { EstadoVazioComponent } from '../../core/estado-vazio.component';
+import { formatarDinheiro } from '../../core/dinheiro';
 
 interface Barra { label: string; valor: number; altura: number; }
 
@@ -270,7 +271,7 @@ export class DashboardComponent implements OnInit {
       },
       error: () => {
         this.exportando.set(false);
-        this.snack.open('Não foi possível gerar o relatório.', 'OK', { duration: 4000 });
+        this.snack.open('Não deu para gerar o relatório.', 'OK', { duration: 4000 });
       },
     });
   }
@@ -286,6 +287,6 @@ export class DashboardComponent implements OnInit {
   }
 
   abrirPerfil(id: string): void { this.router.navigate(['/clientes', id]); }
-  dinheiro(v: number): string { return 'R$ ' + v.toFixed(2).replace('.', ','); }
+  readonly dinheiro = formatarDinheiro;
   rotuloMes(m: string): string { const [a, mes] = m.split('-'); return `${MESES[+mes - 1]}/${a.slice(2)}`; }
 }

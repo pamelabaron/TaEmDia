@@ -19,6 +19,7 @@ from app.modules.cobrancas.repository import (
 from app.modules.cobrancas.service import CobrancaService
 from app.modules.templates.repository import TemplateRepository
 from app.modules.vendedores.models import Vendedor
+from tests.webhook_evolution import corpo_evolution
 from app.modules.whatsapp.client import SimuladorWhatsAppClient
 
 
@@ -102,8 +103,9 @@ def test_fluxo_completo_de_ponta_a_ponta(cliente_http, db, whatsapp):
     assert log[0]["cliente_nome"] == "Rosangela Ferreira"
 
     # ------------------------------------------------- 5. Resposta do devedor
-    resposta = cliente_http.post("/whatsapp/webhook",
-                                 json={"numero": NUMERO_CLIENTE, "texto": "1"}).json()
+    resposta = cliente_http.post(
+        "/whatsapp/webhook", json=corpo_evolution(vendedor.id, NUMERO_CLIENTE, "1")
+    ).json()
     assert resposta["processada"] is True
     assert resposta["opcao"] == "1_ja_paguei"
 

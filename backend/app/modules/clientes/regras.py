@@ -154,8 +154,34 @@ def normalizar_telefone(numero: str | None, codigo_pais: str = CODIGO_PAIS_PADRA
     return pais + nacional
 
 
+def variantes_do_numero(numero: str) -> list[str]:
+    """As formas em que o WhatsApp pode identificar o mesmo celular (UC09).
+
+    Celular brasileiro antigo às vezes chega do WhatsApp **sem o nono dígito**
+    ("55 47 9999-0001" em vez de "55 47 99999-0001"). O cadastro guarda com o
+    nove, então a resposta do devedor não acharia ninguém. A busca procura as
+    duas formas.
+
+    Só celular: fixo começa com 2 a 5 e nunca teve o nono dígito.
+    """
+    digitos = so_digitos(numero)
+    if not digitos.startswith(CODIGO_PAIS_PADRAO):
+        return [digitos]
+    ddd_e_resto = digitos[len(CODIGO_PAIS_PADRAO):]
+    ddd, resto = ddd_e_resto[:2], ddd_e_resto[2:]
+    prefixo = CODIGO_PAIS_PADRAO + ddd
+    if len(resto) == 9 and resto.startswith("9"):
+        return [digitos, prefixo + resto[1:]]
+    if len(resto) == 8 and resto[0] in "6789":
+        return [digitos, prefixo + "9" + resto]
+    return [digitos]
+
+
 def formatar_telefone(guardado: str | None) -> str:
-    """Como o número aparece na tela: "55 (47) 99999-0000".
+    """Como o número aparece na tela: "(47) 99999-0000".
+
+    Formato pedido pela autora em 2026-11-11 (RN-C01). O 55 fica guardado,
+    porque o WhatsApp exige, mas some da tela: todo número brasileiro o tem.
 
     Enfeite, não regra. Recebe qualquer coisa e devolve algo legível, porque
     dado antigo não pode derrubar a listagem de clientes.
@@ -169,7 +195,7 @@ def formatar_telefone(guardado: str | None) -> str:
         resto = digitos[4:]
         meio = resto[:-4]
         fim = resto[-4:]
-        return f"{CODIGO_PAIS_PADRAO} ({ddd}) {meio}-{fim}"
+        return f"({ddd}) {meio}-{fim}"
 
     if len(digitos) >= MINIMO_INTERNACIONAL:
         return f"+{digitos}"

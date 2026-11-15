@@ -6,6 +6,7 @@ from datetime import date
 from app.modules.clientes.repository import ClienteRepository
 from app.modules.relatorios.ranking import ParcelaRanking, classificar
 from app.modules.relatorios.repository import RelatorioRepository
+from app.modules.cobrancas.regras import hoje_brasilia
 
 
 def _primeiro_dia_meses_atras(d: date, n: int) -> date:
@@ -25,7 +26,7 @@ class RelatorioService:
         self.cliente_repo = cliente_repo
 
     def dashboard(self, vendedor_id: uuid.UUID) -> dict:
-        hoje = date.today()
+        hoje = hoje_brasilia()
         inicio_mes = hoje.replace(day=1)
         desde = _primeiro_dia_meses_atras(hoje, 5)
 
@@ -45,7 +46,7 @@ class RelatorioService:
         }
 
     def ranking(self, vendedor_id: uuid.UUID, meses: int = 12) -> dict:
-        hoje = date.today()
+        hoje = hoje_brasilia()
         desde = _primeiro_dia_meses_atras(hoje, meses - 1)
 
         # Agrupa as parcelas do período por cliente.

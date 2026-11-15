@@ -20,6 +20,10 @@ class ConfiguracaoService:
     def atualizar(self, vendedor_id: uuid.UUID, dados: ConfiguracaoUpdate) -> Configuracao:
         config = self.obter(vendedor_id)
         for campo, valor in dados.model_dump(exclude_unset=True).items():
+            # Só os dois destinos do resumo podem ser apagados. Nos outros
+            # campos o banco não aceita vazio: um "null" derrubava a API.
+            if valor is None and campo not in ("email_resumo", "whatsapp_resumo"):
+                continue
             setattr(config, campo, valor)
         self.repo.salvar()
         return config

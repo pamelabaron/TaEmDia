@@ -26,7 +26,7 @@ import { EstadoVazioComponent } from '../../core/estado-vazio.component';
   template: `
     <div class="pagina-config">
       <h2>Cobrança automática</h2>
-      <p class="ajuda">Quando o sistema envia as mensagens sem você precisar lembrar.</p>
+      <p class="ajuda">O sistema manda as mensagens no dia certo. Você não precisa lembrar.</p>
 
       @if (erro()) {
         <app-estado-erro
@@ -70,7 +70,7 @@ import { EstadoVazioComponent } from '../../core/estado-vazio.component';
             </p>
           </mat-card>
 
-          <div class="acoes">
+          <div class="acoes-form solta">
             <button mat-button [disabled]="salvando() || !mudou()" (click)="cancelar()">
               Cancelar
             </button>
@@ -142,7 +142,7 @@ export class ConfigCobrancaComponent implements OnInit {
       error: (erro) => {
         this.salvando.set(false);
         if (bloqueadoPorAssinatura(erro)) return;
-        this.aviso.open('Erro ao salvar. Confira os valores e tente de novo.', 'OK',
+        this.aviso.open('Não deu para salvar. Confira os valores e tente de novo.', 'OK',
                         { duration: 4000 });
       },
     });

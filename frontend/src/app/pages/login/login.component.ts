@@ -10,35 +10,35 @@ interface Passo { numero: string; titulo: string; texto: string; }
 const RECURSOS: Recurso[] = [
   {
     titulo: 'Carteira de clientes',
-    texto: 'Cadastro completo com histórico de compras, pagamentos e o saldo devedor de cada pessoa sempre à mão.',
+    texto: 'Cada cliente com as compras, os pagamentos e quanto ainda deve.',
   },
   {
     titulo: 'Cobrança automática',
-    texto: 'O sistema envia a mensagem no WhatsApp na data certa: lembrete antes, aviso no vencimento e cobrança no atraso.',
+    texto: 'A mensagem sai sozinha no WhatsApp: um lembrete antes, um aviso no dia e a cobrança se atrasar.',
   },
   {
     titulo: 'Mensagens do seu jeito',
-    texto: 'Modelos personalizáveis que preenchem sozinhos o nome, o valor e a data. Você escreve uma vez e o sistema usa sempre.',
+    texto: 'Você escreve o texto uma vez, com as suas palavras. O sistema coloca o nome, o valor e a data.',
   },
   {
     titulo: 'Painel financeiro',
-    texto: 'Quanto você tem a receber, quanto já recebeu no mês e quanto está em atraso, tudo em uma tela só.',
+    texto: 'Quanto falta receber, quanto entrou no mês e quanto está atrasado. Numa tela só.',
   },
   {
     titulo: 'Ranking de pagadores',
-    texto: 'O sistema classifica quem paga em dia e quem costuma atrasar, com base no histórico real de cada cliente.',
+    texto: 'Mostra quem paga em dia e quem costuma atrasar, pelo histórico de cada um.',
   },
   {
     titulo: 'Resumo diário',
-    texto: 'No fim do dia você recebe no WhatsApp um resumo do que foi cobrado, quem pagou e quem respondeu.',
+    texto: 'No fim do dia chega no seu WhatsApp o que foi cobrado, quem pagou e quem respondeu.',
   },
 ];
 
 const PASSOS: Passo[] = [
   { numero: '1', titulo: 'Cadastre o cliente', texto: 'Nome e WhatsApp bastam. Leva menos de um minuto.' },
-  { numero: '2', titulo: 'Registre a venda', texto: 'Informe o valor e em quantas vezes. O sistema calcula todos os vencimentos.' },
-  { numero: '3', titulo: 'Deixe cobrar sozinho', texto: 'Na data certa, a mensagem sai no WhatsApp do cliente. Você não precisa lembrar.' },
-  { numero: '4', titulo: 'Confirme o pagamento', texto: 'Quando o dinheiro cair, um clique dá baixa e atualiza saldo, painel e ranking.' },
+  { numero: '2', titulo: 'Registre a venda', texto: 'Diga o valor e em quantas vezes. Os vencimentos o sistema calcula.' },
+  { numero: '3', titulo: 'Deixe o sistema cobrar', texto: 'No dia certo a mensagem chega no WhatsApp do cliente. Você nem precisa lembrar.' },
+  { numero: '4', titulo: 'Confirme o pagamento', texto: 'Caiu o dinheiro? Você dá baixa com um clique e o resto se atualiza.' },
 ];
 
 @Component({
@@ -66,15 +66,15 @@ const PASSOS: Passo[] = [
         </div>
 
         <div class="capa-texto">
-          <h1>Suas cobranças <span class="destaque">em dia</span>, sem você precisar lembrar.</h1>
+          <h1>Você vende.<br><span class="destaque">A gente cobra.</span></h1>
           <p class="subtitulo">
-            O TáEmDia organiza seus clientes, controla as parcelas e envia as cobranças
-            pelo WhatsApp automaticamente, para você parar de cobrar um por um.
+            O TáEmDia lembra seus clientes das parcelas pelo WhatsApp, no dia certo,
+            e te conta quem pagou. Você para de mandar mensagem um por um.
           </p>
           <button mat-flat-button color="primary" class="btn-grande" (click)="entrar()">
             <mat-icon>login</mat-icon> Continuar com Google
           </button>
-          <p class="aviso">Entrada pela sua conta Google. Você não cria nem memoriza senha.</p>
+          <p class="aviso">Você entra com a sua conta Google. Não precisa criar senha.</p>
         </div>
 
         <!-- O único momento encenado da página. A conversa acontece sozinha
@@ -88,8 +88,8 @@ const PASSOS: Passo[] = [
           <div class="celular">
             <div class="celular-topo"><span class="bolinha"></span> Cliente</div>
             <div class="balao recebido entra" style="--atraso: 0.5s">
-              Olá Rosangela! Passando para lembrar que sua parcela de
-              <strong>R$ 100,00</strong> vence em <strong>10/09</strong>.
+              Oi, Rosangela! Tudo bem? Só para lembrar que a sua parcela de
+              <strong>R$ 100,00</strong> vence dia <strong>10/09</strong>.
               <div class="opcoes">1 - Já paguei<br>2 - Vou pagar hoje<br>3 - Não consigo pagar</div>
             </div>
             <div class="digitando entra" style="--atraso: 1.6s">
@@ -104,18 +104,18 @@ const PASSOS: Passo[] = [
       </section>
 
       <section class="faixa problema com-grao">
-        <h2>Cobrar manualmente custa caro</h2>
+        <h2>Cobrar na mão cansa</h2>
         <p class="secao-texto">
-          Em pesquisa com pequenos empreendedores que vendem parcelado, o retrato foi este:
+          Perguntamos a quem vende parcelado como é o dia a dia. As respostas:
         </p>
         <dl class="numeros">
           <div class="numero">
             <dt>100%</dt>
-            <dd>vendem parcelado e precisam controlar vencimentos</dd>
+            <dd>vendem parcelado e têm vencimento para controlar</dd>
           </div>
           <div class="numero">
             <dt>83%</dt>
-            <dd>cobram manualmente, uma mensagem de cada vez</dd>
+            <dd>cobram na mão, uma mensagem de cada vez</dd>
           </div>
           <div class="numero">
             <dt>50%</dt>
@@ -125,8 +125,8 @@ const PASSOS: Passo[] = [
       </section>
 
       <section class="faixa">
-        <h2>Do cadastro à baixa, em quatro passos</h2>
-        <p class="secao-texto">Quatro passos, e o sistema assume a parte repetitiva.</p>
+        <h2>Como funciona</h2>
+        <p class="secao-texto">Você faz o começo e o fim. O meio fica com o sistema.</p>
         <div class="passos">
           @for (p of passos; track p.numero) {
             <div class="passo">
@@ -139,8 +139,8 @@ const PASSOS: Passo[] = [
       </section>
 
       <section class="faixa claro">
-        <h2>Seis coisas que você deixa de fazer à mão</h2>
-        <p class="secao-texto">Cada uma delas tomava um pedaço do seu dia.</p>
+        <h2>O que vem junto</h2>
+        <p class="secao-texto">Além de cobrar, ele organiza o que você hoje guarda de cabeça.</p>
         <ul class="recursos">
           @for (r of recursos; track r.titulo) {
             <li class="recurso">
@@ -152,35 +152,35 @@ const PASSOS: Passo[] = [
       </section>
 
       <section class="faixa">
-        <h2>O que ele nunca faz sem você</h2>
+        <h2>O que continua na sua mão</h2>
         <div class="garantias">
           <div class="garantia">
             <mat-icon>fact_check</mat-icon>
             <div>
               <h3>Você decide o que é pago</h3>
-              <p>Se o cliente responder "já paguei", a parcela fica aguardando sua conferência. Só você dá baixa.</p>
+              <p>Se o cliente responder "já paguei", a parcela espera você conferir. Só você dá baixa.</p>
             </div>
           </div>
           <div class="garantia">
             <mat-icon>do_not_disturb_on</mat-icon>
             <div>
               <h3>Sem incomodar fora de hora</h3>
-              <p>As mensagens saem apenas em horário comercial, com limite diário por cliente.</p>
+              <p>As mensagens só saem em horário comercial, e no máximo três por dia para cada cliente.</p>
             </div>
           </div>
           <div class="garantia">
             <mat-icon>visibility_off</mat-icon>
             <div>
               <h3>Seus dados são só seus</h3>
-              <p>Entrada pela conta Google, sem senha guardada, e cada conta enxerga apenas os próprios clientes.</p>
+              <p>Ninguém vê os seus clientes além de você. E não guardamos senha: a entrada é pelo Google.</p>
             </div>
           </div>
         </div>
       </section>
 
       <section class="chamada com-grao">
-        <h2>Pare de cobrar um por um</h2>
-        <p>Leva menos de um minuto para cadastrar o primeiro cliente.</p>
+        <h2>Cadastre o primeiro cliente agora</h2>
+        <p>Leva menos de um minuto.</p>
         <button mat-flat-button class="btn-grande botao-claro" (click)="entrar()">
           <mat-icon>login</mat-icon> Continuar com Google
         </button>
@@ -730,8 +730,8 @@ const PASSOS: Passo[] = [
     .garantia h3 { font-size: 1rem; margin: 0 0 6px; }
     .garantia p { font-size: 0.88rem; color: var(--texto-suave); margin: 0; line-height: 1.55; }
 
-    /* Chamada final: luzes radiais sobre o verde escuro, em vez do degradê
-       linear de 45°, que é a assinatura mais reconhecível de tela gerada por IA. */
+    /* Chamada final: luzes radiais sobre o fundo escuro, em vez do degradê
+       linear de 45°, que deixa qualquer tela com cara de modelo pronto. */
     /* O fecho é o ponto mais escuro da página. Sem brilho atrás: quem tem de
        acender aqui é o botão, e luz em volta dele tira dele a atenção. */
     .chamada {
@@ -762,7 +762,7 @@ const PASSOS: Passo[] = [
     /* telas menores */
     @media (max-width: 900px) {
       .capa { grid-template-columns: 1fr; gap: 40px; padding: 44px 20px 60px; text-align: center; }
-      .capa h1 { font-size: 2rem; }
+      .capa h1 { font-size: 2.6rem; }
       .subtitulo { margin-left: auto; margin-right: auto; }
       .recursos { grid-template-columns: repeat(2, 1fr); }
       .garantias { grid-template-columns: repeat(2, 1fr); }
@@ -777,7 +777,8 @@ const PASSOS: Passo[] = [
       .recursos > :nth-child(even) { margin-top: 0; }
       .recursos { padding-bottom: 0; }
       .topo { padding: 10px 16px; }
-      .capa h1 { font-size: 1.75rem; }
+      /* A frase é curta: cabe maior. O teto em 10vw segura as telas de 320px. */
+      .capa h1 { font-size: clamp(2rem, 10vw, 2.4rem); }
       .numeros, .recursos, .garantias, .passos { grid-template-columns: 1fr; }
       .numero strong { font-size: 2.2rem; }
       .celular { width: 100%; max-width: 300px; }

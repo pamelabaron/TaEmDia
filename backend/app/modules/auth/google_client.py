@@ -9,8 +9,12 @@ GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo"
 
 
-def montar_url_de_login() -> str:
-    """Monta a URL para onde o vendedor é enviado para autorizar com a conta Google."""
+def montar_url_de_login(state: str) -> str:
+    """Monta a URL para onde o vendedor é enviado para autorizar com a conta Google.
+
+    O `state` volta igual no retorno, e é como o sistema sabe que o retorno
+    pertence ao login que este navegador começou.
+    """
     params = {
         "client_id": settings.GOOGLE_CLIENT_ID,
         "redirect_uri": settings.GOOGLE_REDIRECT_URI,
@@ -18,6 +22,7 @@ def montar_url_de_login() -> str:
         "scope": "openid email profile",
         "access_type": "offline",
         "prompt": "select_account",
+        "state": state,
     }
     query = "&".join(f"{k}={httpx.QueryParams({k: v})[k]}" for k, v in params.items())
     return f"{GOOGLE_AUTH_URL}?{query}"

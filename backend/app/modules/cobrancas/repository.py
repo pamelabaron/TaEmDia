@@ -199,15 +199,22 @@ class CobrancaParcelaRepository:
         return (linha[0], linha[1], linha[2]) if linha else None
 
     def aberta_mais_antiga_por_numero(
-        self, numero: str
+        self, vendedor_id: uuid.UUID, numeros: list[str]
     ) -> tuple[Parcela, Venda, Cliente] | None:
-        """Localiza o devedor pelo número e devolve a parcela em aberto mais antiga (RN14)."""
+        """Localiza o devedor pelo número e devolve a parcela em aberto mais antiga (RN14).
+
+        Só na carteira do vendedor dono do WhatsApp que recebeu a resposta
+        (RNF07). Sem esse filtro, quem compra de duas vendedoras e responde "1"
+        marcaria a parcela da outra. `numeros` traz as formas do mesmo celular
+        (com e sem o nono dígito).
+        """
         stmt = (
             select(Parcela, Venda, Cliente)
             .join(Venda, Parcela.venda_id == Venda.id)
             .join(Cliente, Venda.cliente_id == Cliente.id)
             .where(
-                Cliente.whatsapp_numero == numero,
+                Venda.vendedor_id == vendedor_id,
+                Cliente.whatsapp_numero.in_(numeros),
                 Cliente.ativo.is_(True),
                 Venda.status == "ativa",
                 Parcela.data_pagamento.is_(None),

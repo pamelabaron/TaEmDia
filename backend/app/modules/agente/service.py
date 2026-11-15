@@ -5,9 +5,10 @@ from dataclasses import dataclass
 from datetime import date, datetime, time
 
 from app.core.relogio import agora_utc
+from app.modules.clientes.regras import variantes_do_numero
 from app.modules.cobrancas.models import CobrancaLog, RespostaDevedor
 from app.modules.cobrancas.regras import (
-    RESPOSTA_CANAL_FECHADO,
+
     formatar_dinheiro,
     interpretar_resposta,
 )
@@ -48,17 +49,26 @@ class AgenteService:
         self.whatsapp = whatsapp
 
     # ------------------------------------------------- respostas do devedor
-    def processar_resposta(self, numero: str, texto: str) -> ResultadoResposta:
-        """Processa uma mensagem recebida de um devedor (UC09)."""
-        encontrado = self.parcela_repo.aberta_mais_antiga_por_numero(numero)
+    def processar_resposta(
+        self, vendedor_id: uuid.UUID, numero: str, texto: str
+    ) -> ResultadoResposta:
+        """Processa uma mensagem recebida de um devedor (UC09).
+
+        `vendedor_id` é o dono do WhatsApp que recebeu a mensagem: a busca fica
+        na carteira dele (RNF07).
+        """
+        encontrado = self.parcela_repo.aberta_mais_antiga_por_numero(
+            vendedor_id, variantes_do_numero(numero)
+        )
         if encontrado is None:
             return ResultadoResposta(False, "numero_sem_parcela_aberta")
         parcela, venda, cliente = encontrado
 
         opcao = interpretar_resposta(texto)
         if opcao is None:
-            # Texto livre é ignorado; o agente responde que o canal é só de cobrança.
-            self.whatsapp.enviar_mensagem(numero, RESPOSTA_CANAL_FECHADO)
+            # Texto livre não muda nada no sistema e não recebe resposta
+            # automática. O número é o WhatsApp do próprio vendedor: a mensagem
+            # chega no celular dele, e é ele quem responde.
             return ResultadoResposta(False, "texto_livre_ignorado")
 
         # RN12/FE04: a mesma opção só é processada uma vez por parcela.

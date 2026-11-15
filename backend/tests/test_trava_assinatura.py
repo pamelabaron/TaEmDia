@@ -4,7 +4,7 @@ Este é o teste que sustenta a decisão de aplicar a trava por dependência em v
 de middleware. Se alguém criar um endpoint de escrita amanhã e esquecer de
 protegê-lo, a suíte quebra aqui. Não em produção.
 
-Ver docs/superpowers/specs/2026-09-13-assinatura-design.md, seção 2.
+Ver docs/especificacoes/assinatura.md, seção 2.
 """
 from fastapi.routing import APIRoute
 
@@ -24,12 +24,22 @@ EXCECOES = {
     # pela própria trava que administra.
     ("/admin/comprovantes/{pagamento_id}/aprovar", "POST"): "protegido por exigir_admin",
     ("/admin/comprovantes/{pagamento_id}/recusar", "POST"): "protegido por exigir_admin",
+    # Painel de monitoramento: bloqueios feitos pela administração.
+    ("/admin/monitoramento/ips-bloqueados", "POST"): "protegido por exigir_admin",
+    ("/admin/monitoramento/ips-bloqueados/{ip}", "DELETE"): "protegido por exigir_admin",
+    ("/admin/monitoramento/contas/{vendedor_id}/bloquear", "POST"): "protegido por exigir_admin",
+    ("/admin/monitoramento/contas/{vendedor_id}/desbloquear", "POST"): "protegido por exigir_admin",
+    ("/web-vitals", "POST"): "mede a velocidade da tela, não grava dado do assinante",
 }
 
 #: Exceções que precisam estar protegidas por outra dependência, e qual.
 PROTEGIDAS_POR_ADMIN = {
     ("/admin/comprovantes/{pagamento_id}/aprovar", "POST"),
     ("/admin/comprovantes/{pagamento_id}/recusar", "POST"),
+    ("/admin/monitoramento/ips-bloqueados", "POST"),
+    ("/admin/monitoramento/ips-bloqueados/{ip}", "DELETE"),
+    ("/admin/monitoramento/contas/{vendedor_id}/bloquear", "POST"),
+    ("/admin/monitoramento/contas/{vendedor_id}/desbloquear", "POST"),
 }
 
 

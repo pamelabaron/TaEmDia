@@ -61,3 +61,35 @@ atividade: é regra do GitHub para fluxos agendados em repositório público.
 com o banco fora do ar, e que o fluxo continua agendado, vigiando os dois
 endereços, conferindo o banco no corpo da resposta, insistindo antes de
 acusar, e usando `curl -f` (sem ele, até um erro 502 passaria como sucesso).
+
+## Painel de monitoramento (dentro do sistema)
+
+O monitor acima responde "o site está no ar?". O painel responde o resto:
+quem acessou, o que pediu, em quanto tempo o sistema respondeu e o que
+quebrou. Fica em **Monitoramento**, na barra lateral, e só a administração
+(`ADMIN_EMAILS`) vê. Inspirado no painel do colega Dereck (E-monitor).
+
+| Aba | O que mostra |
+|---|---|
+| Visão geral | requisições, erros do servidor, lentas (acima de 2 s), tempo médio, tempo no ar, memória e o gráfico por hora |
+| Identidades | cada conta e cada IP sem login, com o risco calculado e os botões de bloquear |
+| Jornada | o passo a passo de uma conta, com as rotas traduzidas em frases e separado em sessões |
+| Performance | p50, p95 e p99 de cada rota, e as requisições mais lentas |
+| Web Vitals | a velocidade de cada tela no navegador de quem usa |
+| Erros | as respostas com erro, agrupadas por rota e código |
+
+**Como coleta.** Um "porteiro" na entrada da API anota cada requisição e
+deixa o registro numa fila; uma thread grava em lote a cada 2 segundos. A
+requisição nunca espera o monitoramento. Fica de fora o `/health` e o próprio
+painel.
+
+**Bloqueios.** Bloquear um IP ou uma conta vale na hora no processo que
+recebeu o pedido e em até 1 minuto no outro (a produção roda 2 processos).
+Conta bloqueada perde também a sessão que já estava aberta. A administração
+não pode ser bloqueada, e IP bloqueado ainda alcança a entrada, para quem
+administra conseguir desbloquear.
+
+**Retenção.** Os registros são apagados depois de 14 dias, pelo agendador,
+toda madrugada (3h30). Está no aviso de privacidade.
+
+Detalhes e decisões: `docs/especificacoes/painel-de-monitoramento.md`.

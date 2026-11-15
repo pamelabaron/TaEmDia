@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,6 +7,8 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from './core/auth.service';
 import { AssinaturaService } from './core/assinatura.service';
+import { MonitoramentoService } from './core/monitoramento.service';
+import { Medida, iniciarWebVitals } from './core/web-vitals';
 
 interface ItemMenu { rota: string; titulo: string; icone: string; }
 
@@ -65,6 +67,15 @@ const CHAVE_ENCOLHIDA = 'taemdia_barra_encolhida';
                  [matTooltip]="encolhida() ? item.titulo : ''" matTooltipPosition="right">
                 <mat-icon>{{ item.icone }}</mat-icon>
                 <span class="rotulo">{{ item.titulo }}</span>
+              </a>
+            }
+            <!-- Só a administração. Fica à vista na barra, e não escondido no
+                 menu da pessoa: é tela de uso frequente de quem administra. -->
+            @if (auth.administrador()) {
+              <a routerLink="/monitoramento" routerLinkActive="ativo" class="item"
+                 [matTooltip]="encolhida() ? 'Monitoramento' : ''" matTooltipPosition="right">
+                <mat-icon>monitor_heart</mat-icon>
+                <span class="rotulo">Monitoramento</span>
               </a>
             }
           </nav>
@@ -139,6 +150,10 @@ const CHAVE_ENCOLHIDA = 'taemdia_barra_encolhida';
               <a mat-menu-item routerLink="/assinaturas">
                 <mat-icon>receipt_long</mat-icon>
                 <span>Comprovantes</span>
+              </a>
+              <a mat-menu-item routerLink="/monitoramento">
+                <mat-icon>monitor_heart</mat-icon>
+                <span>Monitoramento</span>
               </a>
             }
             <div class="divisor"></div>
@@ -364,6 +379,8 @@ const CHAVE_ENCOLHIDA = 'taemdia_barra_encolhida';
 export class AppComponent implements OnInit {
   readonly auth = inject(AuthService);
   readonly assinatura = inject(AssinaturaService);
+  private monitoramento = inject(MonitoramentoService);
+  private router = inject(Router);
   readonly menu = MENU;
 
   readonly encolhida = signal<boolean>(this.lerPreferencia());
@@ -378,6 +395,20 @@ export class AppComponent implements OnInit {
       this.auth.me().subscribe({ error: () => undefined });
       this.assinatura.carregar().subscribe({ error: () => undefined });
     }
+    // Mede a velocidade das telas para o painel de monitoramento. Começa a
+    // medir sempre, e não só para quem já chegou logado: quem acabou de entrar
+    // também conta. O id no endereço vira ":id": a medida é da tela, não de
+    // um cliente.
+    iniciarWebVitals(
+      (m) => this.enviarMedida(m),
+      () => this.router.url.split('?')[0].replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id'),
+    );
+  }
+
+  /** Só envia com sessão: o servidor não aceita medida de quem não entrou. */
+  enviarMedida(medida: Medida): void {
+    if (!this.auth.logado()) return;
+    this.monitoramento.enviarWebVital(medida).subscribe({ error: () => undefined });
   }
 
   alternarBarra(): void {

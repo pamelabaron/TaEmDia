@@ -33,6 +33,7 @@ DISPENSADOS = {
     # vai para o navegador de quem usa, então entrar na conta da cobertura só
     # inflaria o total com código que nunca roda em produção.
     "telas.fixtures.ts",
+    "monitoramento.fixtures.ts",
 }
 
 

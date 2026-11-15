@@ -174,9 +174,9 @@ class TestValidacaoPelaApi:
         assert resp.json()["whatsapp_numero"] == "5547988880000"
 
     def test_a_tela_recebe_o_numero_formatado(self, cliente_http, cabecalho_auth):
-        """RN-C01: "55 (47) 99999-0000"."""
+        """RN-C01, no formato pedido pela autora em 2026-11-11: "(47) 99999-0000"."""
         resp = cliente_http.post("/clientes", json=NOVO, headers=cabecalho_auth)
-        assert resp.json()["whatsapp_formatado"] == "55 (47) 99999-0001"
+        assert resp.json()["whatsapp_formatado"] == "(47) 99999-0001"
 
     def test_codigo_de_pais_diferente_e_respeitado(self, cliente_http, cabecalho_auth):
         dados = {**NOVO, "whatsapp_numero": "912345678", "codigo_pais": "351"}

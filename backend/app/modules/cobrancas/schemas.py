@@ -24,12 +24,6 @@ class StatusWhatsAppOut(BaseModel):
     modo_simulador: bool = False
 
 
-class MensagemRecebida(BaseModel):
-    """Entrada do webhook: mensagem recebida de um devedor."""
-    numero: str
-    texto: str
-
-
 class ResultadoRespostaOut(BaseModel):
     processada: bool
     motivo: str

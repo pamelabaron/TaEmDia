@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,6 +10,9 @@ import { EstadoErroComponent } from '../../core/estado-erro.component';
 import { EstadoVazioComponent } from '../../core/estado-vazio.component';
 
 /** Conexão do WhatsApp. Só isto: quem procura esta tela quer conectar ou conferir. */
+/** De quanto em quanto tempo a tela confere se o QR Code já foi lido. */
+const CONFERIR_A_CADA_MS = 5000;
+
 @Component({
   selector: 'app-config-whatsapp',
   standalone: true,
@@ -55,7 +58,7 @@ import { EstadoVazioComponent } from '../../core/estado-vazio.component';
               <div class="texto">
                 <span class="rotulo">
                   @if (w.modo_simulador) { Modo simulador }
-                  @else if (w.conectado) { Conectado }
+                  @else if (w.conectado) { Conectado{{ w.numero ? ' · ' + w.numero : '' }} }
                   @else { Não conectado }
                 </span>
                 <span class="descricao">{{ w.detalhe }}</span>
@@ -93,7 +96,7 @@ import { EstadoVazioComponent } from '../../core/estado-vazio.component';
     .qr img { max-width: 240px; width: 100%; }
   `],
 })
-export class ConfigWhatsappComponent implements OnInit {
+export class ConfigWhatsappComponent implements OnInit, OnDestroy {
   private cobrancas = inject(CobrancasService);
   private aviso = inject(MatSnackBar);
 
@@ -103,8 +106,36 @@ export class ConfigWhatsappComponent implements OnInit {
   readonly carregando = signal<boolean>(true);
   readonly erro = signal<boolean>(false);
 
+  private espera: ReturnType<typeof setTimeout> | null = null;
+
   ngOnInit(): void {
     this.carregar();
+  }
+
+  ngOnDestroy(): void {
+    this.pararDeConferir();
+  }
+
+  private pararDeConferir(): void {
+    if (this.espera !== null) clearTimeout(this.espera);
+    this.espera = null;
+  }
+
+  /**
+   * Com o QR Code na tela, confere sozinha se o celular já leu. Sem isto a
+   * pessoa escaneava, nada mudava, e o código vencia em menos de um minuto.
+   * Para ao conectar, ao dar erro e ao sair da tela.
+   */
+  private conferirDepois(w: StatusWhatsApp): void {
+    this.pararDeConferir();
+    if (w.conectado || !w.qrcode || w.modo_simulador) return;
+    this.espera = setTimeout(() => {
+      this.cobrancas.statusWhatsApp().subscribe({
+        next: (novo) => { this.status.set(novo); this.conferirDepois(novo); },
+        // Falhou no meio da espera: fica o código que já estava na tela.
+        error: () => undefined,
+      });
+    }, CONFERIR_A_CADA_MS);
   }
 
   carregar(): void {
@@ -115,6 +146,7 @@ export class ConfigWhatsappComponent implements OnInit {
         this.status.set(w);
         this.bloqueado.set(false);
         this.carregando.set(false);
+        this.conferirDepois(w);
       },
       error: (erro) => {
         this.status.set(null);

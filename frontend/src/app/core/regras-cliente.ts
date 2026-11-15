@@ -130,7 +130,10 @@ export function conferirTelefone(
 }
 
 /**
- * Como o número aparece na tela: "55 (47) 99999-0000".
+ * Como o número aparece na tela: "(47) 99999-0000".
+ *
+ * Formato pedido pela autora em 2026-11-11 (RN-C01). O 55 fica guardado,
+ * porque o WhatsApp exige, mas some da tela.
  *
  * Enfeite, não regra: recebe qualquer coisa e devolve algo legível, porque
  * dado antigo não pode derrubar a listagem de clientes.
@@ -142,7 +145,7 @@ export function formatarTelefone(guardado: string | null | undefined): string {
   if (digitos.startsWith(CODIGO_PAIS_PADRAO) && TAMANHOS_BRASIL.includes(digitos.length - 4)) {
     const ddd = digitos.slice(2, 4);
     const resto = digitos.slice(4);
-    return `${CODIGO_PAIS_PADRAO} (${ddd}) ${resto.slice(0, -4)}-${resto.slice(-4)}`;
+    return `(${ddd}) ${resto.slice(0, -4)}-${resto.slice(-4)}`;
   }
 
   return digitos.length >= MINIMO_INTERNACIONAL ? `+${digitos}` : (guardado ?? '');

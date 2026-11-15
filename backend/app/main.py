@@ -18,6 +18,10 @@ from app.modules.templates.router import router as templates_router
 from app.modules.configuracoes.router import router as configuracoes_router
 from app.modules.cobrancas.router import router as cobrancas_router
 from app.modules.assinatura.router import router as assinatura_router
+from app.modules.monitoramento.coletor import coletor
+from app.modules.monitoramento.porteiro import PorteiroDeMonitoramento, bloqueios
+from app.modules.monitoramento.router import router as monitoramento_router
+from app.modules.monitoramento.router import router_coleta as web_vitals_router
 
 from app.core.config import settings
 from app.modules.agente.agendador import iniciar_agendador, parar_agendador
@@ -34,8 +38,17 @@ async def ciclo_de_vida(app: FastAPI):
             )
     if settings.AGENDADOR_ATIVO:
         iniciar_agendador()
+    if settings.MONITORAMENTO_ATIVO:
+        # Lê os bloqueios antes da primeira requisição e liga a gravação em lote.
+        try:
+            bloqueios.recarregar()
+        except Exception:  # banco ainda subindo: a thread relê em 1 minuto
+            pass
+        coletor.iniciar()
     yield
     parar_agendador()
+    if settings.MONITORAMENTO_ATIVO:
+        coletor.parar()
 
 
 app = FastAPI(
@@ -44,6 +57,11 @@ app = FastAPI(
     version="0.1.0",
     lifespan=ciclo_de_vida,
 )
+
+# O porteiro anota cada requisição para o painel de monitoramento e barra IP ou
+# conta bloqueados. Fica por dentro do CORS (adicionado depois = mais externo),
+# para a resposta 403 também levar os cabeçalhos de CORS e o navegador mostrá-la.
+app.add_middleware(PorteiroDeMonitoramento)
 
 # Libera o frontend Angular (localhost:4200) a chamar a API durante o desenvolvimento.
 app.add_middleware(
@@ -86,3 +104,5 @@ app.include_router(templates_router)
 app.include_router(configuracoes_router)
 app.include_router(cobrancas_router)
 app.include_router(assinatura_router)
+app.include_router(monitoramento_router)
+app.include_router(web_vitals_router)

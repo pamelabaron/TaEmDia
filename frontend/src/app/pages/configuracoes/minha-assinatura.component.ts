@@ -12,6 +12,11 @@ import { dataHoraLocal } from '../../core/datas';
 import { EsqueletoComponent } from '../../core/esqueleto.component';
 import { EstadoErroComponent } from '../../core/estado-erro.component';
 import { EstadoVazioComponent } from '../../core/estado-vazio.component';
+import { formatarDinheiro } from '../../core/dinheiro';
+import { motivoDoErro } from '../../core/erros';
+
+/** 5 MB, o mesmo limite do servidor (backend/app/modules/assinatura/armazenamento.py). */
+const TAMANHO_MAXIMO = 5 * 1024 * 1024;
 
 const ROTULOS: Record<string, string> = {
   em_teste: 'Período de teste',
@@ -119,13 +124,18 @@ const ROTULOS: Record<string, string> = {
                 </button>
                 <input #seletor type="file" hidden accept="image/jpeg,image/png,application/pdf"
                        (change)="escolher($event)" />
+              </div>
+              <span class="descricao">Imagem ou PDF, até 5 MB.</span>
 
+              <div class="acoes-form">
+                <button mat-stroked-button [disabled]="enviando()" (click)="cancelarEnvio()">
+                  Cancelar
+                </button>
                 <button mat-raised-button color="primary" [disabled]="enviando()"
                         (click)="enviar()">
                   <mat-icon>send</mat-icon> Enviar
                 </button>
               </div>
-              <span class="descricao">Imagem ou PDF, até 5 MB.</span>
             </div>
           }
 
@@ -270,13 +280,28 @@ export class MinhaAssinaturaComponent implements OnInit {
 
   escolher(evento: Event): void {
     const alvo = evento.target as HTMLInputElement;
-    this.arquivo.set(alvo.files?.[0] ?? null);
+    const escolhido = alvo.files?.[0] ?? null;
+    // Confere o tamanho aqui: o servidor também confere, mas só depois de a
+    // pessoa esperar o envio inteiro para ouvir que não serviu.
+    if (escolhido && escolhido.size > TAMANHO_MAXIMO) {
+      this.arquivo.set(null);
+      alvo.value = '';
+      this.aviso.open('O arquivo passa de 5 MB. Envie uma foto menor ou um PDF.', 'OK', { duration: 5000 });
+      return;
+    }
+    this.arquivo.set(escolhido);
+  }
+
+  /** Desiste do envio: volta o valor ao da mensalidade e esquece o arquivo. */
+  cancelarEnvio(): void {
+    this.valor = this.dados()?.valor_mensal ?? null;
+    this.arquivo.set(null);
   }
 
   copiar(chave: string): void {
     navigator.clipboard?.writeText(chave).then(
       () => this.aviso.open('Chave Pix copiada', 'OK', { duration: 2500 }),
-      () => this.aviso.open('Não foi possível copiar. Selecione e copie à mão.', 'OK',
+      () => this.aviso.open('Não deu para copiar. Selecione a chave e copie à mão.', 'OK',
                             { duration: 4000 }),
     );
   }
@@ -304,7 +329,9 @@ export class MinhaAssinaturaComponent implements OnInit {
         this.enviando.set(false);
         const msg = erro.status === 409
           ? 'Você já tem um comprovante em análise.'
-          : erro.error?.detail ?? 'Não foi possível enviar o comprovante.';
+          : erro.status === 413
+            ? 'O arquivo passa de 5 MB. Envie uma foto menor ou um PDF.'
+            : motivoDoErro(erro, 'Não deu para enviar o comprovante.');
         this.aviso.open(msg, 'OK', { duration: 5000 });
       },
     });
@@ -314,7 +341,7 @@ export class MinhaAssinaturaComponent implements OnInit {
   rotuloPagamento(s: string): string {
     return { pendente: 'Em análise', aprovado: 'Aprovado', recusado: 'Recusado' }[s] ?? s;
   }
-  dinheiro(v: number): string { return 'R$ ' + v.toFixed(2).replace('.', ','); }
+  readonly dinheiro = formatarDinheiro;
   data(iso: string): string { const [a, m, d] = iso.split('-'); return `${d}/${m}/${a}`; }
   dataHora(iso: string): string { return dataHoraLocal(iso); }
 }

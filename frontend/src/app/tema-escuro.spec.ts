@@ -12,6 +12,9 @@ import { RankingComponent } from './pages/ranking/ranking.component';
 import { TemplatesComponent } from './pages/templates/templates.component';
 import { ConfigCobrancaComponent } from './pages/configuracoes/cobranca.component';
 import { ConfigResumoComponent } from './pages/configuracoes/resumo.component';
+import { MonitoramentoComponent } from './pages/monitoramento/monitoramento.component';
+import { AuthService } from './core/auth.service';
+import { RESPOSTAS_MONITORAMENTO } from './monitoramento.fixtures';
 
 /**
  * O tema escuro, conferido por medição e não por olhar.
@@ -114,13 +117,42 @@ function textosComContrasteBaixo(raiz: Element): Reprovado[] {
 }
 
 /** As telas e o que cada uma pede ao abrir, para o teste poder responder. */
-const TELAS: { nome: string; componente: Type<unknown>; respostas: [string, unknown][] }[] = [
+interface Tela {
+  nome: string;
+  componente: Type<unknown>;
+  respostas: [string, unknown][];
+  /** Ajusta a tela antes de desenhar (papel de administração, aba aberta). */
+  preparar?: (instancia: unknown) => void;
+}
+
+/** O painel de monitoramento numa aba: só a administração vê, então liga o papel. */
+function abaDoMonitoramento(nome: string, indice: number, escolhido: string | null = null): Tela {
+  return {
+    nome: `Monitoramento: ${nome}`,
+    componente: MonitoramentoComponent,
+    respostas: RESPOSTAS_MONITORAMENTO,
+    preparar: (c) => {
+      TestBed.inject(AuthService).administrador.set(true);
+      const m = c as MonitoramentoComponent;
+      m.aba.set(indice);
+      if (escolhido) m.contaDaJornada.set(escolhido);
+    },
+  };
+}
+
+const TELAS: Tela[] = [
+  abaDoMonitoramento('Visão geral', 0),
+  abaDoMonitoramento('Identidades', 1),
+  abaDoMonitoramento('Jornada', 2, 'v1'),
+  abaDoMonitoramento('Performance', 3),
+  abaDoMonitoramento('Web Vitals', 4),
+  abaDoMonitoramento('Erros', 5),
   {
     nome: 'Clientes',
     componente: ClientesComponent,
     respostas: [['/clientes', [
       { id: '1', nome: 'Rosangela Ferreira', whatsapp_numero: '5547999990000',
-        whatsapp_formatado: '55 (47) 99999-0000', cpf: null, endereco: null,
+        whatsapp_formatado: '(47) 99999-0000', cpf: null, endereco: null,
         envio_auto_ativo: true, interacao_habilitada: true, ativo: true,
         criado_em: '2026-09-01T10:00:00' },
     ]]],
@@ -255,9 +287,10 @@ describe('Tema escuro', () => {
     }
   });
 
-  TELAS.forEach(({ nome, componente, respostas }) => {
+  TELAS.forEach(({ nome, componente, respostas, preparar }) => {
     it(`nenhum texto ilegível na tela "${nome}"`, () => {
       const fixture = TestBed.createComponent(componente);
+      preparar?.(fixture.componentInstance);
       fixture.detectChanges();
 
       for (const [caminho, corpo] of respostas) {

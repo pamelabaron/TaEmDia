@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from app.modules.cobrancas.regras import agora_brasilia
 from app.modules.cobrancas.repository import (
     CobrancaLogRepository,
     CobrancaParcelaRepository,
@@ -13,7 +14,9 @@ from app.modules.cobrancas.service import CobrancaService, ParcelaNaoEncontradaE
 from app.modules.templates.repository import TemplateRepository
 from app.modules.whatsapp.client import SimuladorWhatsAppClient
 
-HOJE = date.today()
+# O dia de Brasília, que é o que o sistema usa. Com date.today() (relógio UTC
+# do container) o teste falhava entre 21h e meia-noite: "hoje" era outro dia.
+HOJE = agora_brasilia().date()
 
 
 @pytest.fixture()

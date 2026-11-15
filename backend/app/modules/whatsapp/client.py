@@ -7,14 +7,23 @@ com a interface `WhatsAppClient`. Isso permite trocar a implementação (simulad
 from __future__ import annotations
 
 import logging
+import uuid
 from dataclasses import dataclass
 from typing import Protocol
 
 import httpx
 
 from app.core.config import settings
+from app.modules.clientes.regras import formatar_telefone
+from app.modules.whatsapp.instancias import nome_da_instancia
 
 logger = logging.getLogger(__name__)
+
+
+#: Começo do detalhe quando o serviço do WhatsApp não respondeu (fora do ar ou
+#: número desconectado). Diferente de um número recusado, que é erro de um
+#: cliente só.
+FALHA_DE_CONEXAO = "Falha de conexão"
 
 
 @dataclass
@@ -94,7 +103,7 @@ class EvolutionWhatsAppClient:
                 return ResultadoEnvio(sucesso=True, detalhe=str(resp.status_code))
             return ResultadoEnvio(sucesso=False, detalhe=f"HTTP {resp.status_code}: {resp.text[:200]}")
         except httpx.HTTPError as erro:
-            return ResultadoEnvio(sucesso=False, detalhe=f"Falha de conexão: {erro}")
+            return ResultadoEnvio(sucesso=False, detalhe=f"{FALHA_DE_CONEXAO}: {erro}")
 
     def status(self) -> StatusConexao:
         try:
@@ -103,17 +112,63 @@ class EvolutionWhatsAppClient:
                     f"{self.base_url}/instance/connectionState/{self.instancia}",
                     headers=self._headers,
                 )
+                if resp.status_code == 404:
+                    # Primeira vez deste vendedor: a instância dele ainda não
+                    # existe. Cria e já devolve o QR Code para escanear.
+                    self._criar_instancia(client)
+                    return self._pedir_qrcode(client)
                 if resp.status_code >= 300:
-                    return self._pedir_qrcode(client, f"HTTP {resp.status_code}")
+                    return self._pedir_qrcode(client)
                 estado = (resp.json().get("instance") or {}).get("state", "")
                 if estado == "open":
-                    return StatusConexao(conectado=True, detalhe="Conectado.")
-                return self._pedir_qrcode(client, f"Estado: {estado or 'desconhecido'}")
+                    return StatusConexao(
+                        conectado=True,
+                        numero=self._numero_conectado(client),
+                        detalhe="As cobranças saem por este número.",
+                    )
+                return self._pedir_qrcode(client)
         except httpx.HTTPError as erro:
-            return StatusConexao(conectado=False, detalhe=f"Evolution API indisponível: {erro}")
+            # O detalhe técnico vai para o log. Na tela, só o que a pessoa
+            # consegue usar.
+            logger.warning("Serviço do WhatsApp sem resposta: %s", erro)
+            return StatusConexao(
+                conectado=False,
+                detalhe="O serviço do WhatsApp está indisponível. Tente de novo em instantes.",
+            )
 
-    def _pedir_qrcode(self, client: httpx.Client, detalhe: str) -> StatusConexao:
+    def _numero_conectado(self, client: httpx.Client) -> str | None:
+        """O número que leu o QR Code, para a pessoa conferir que é o chip certo.
+
+        Enfeite: se não der para ler, a conexão continua valendo.
+        """
+        try:
+            resp = client.get(
+                f"{self.base_url}/instance/fetchInstances",
+                headers=self._headers, params={"instanceName": self.instancia},
+            )
+            dados = resp.json() if resp.status_code < 300 else None
+            if not isinstance(dados, list) or not dados:
+                return None
+            dono = (dados[0].get("ownerJid") or "").split("@")[0]
+            return formatar_telefone(dono) or None
+        except (httpx.HTTPError, ValueError, AttributeError):
+            return None
+
+    def _criar_instancia(self, client: httpx.Client) -> None:
+        """Cria a conexão do vendedor na Evolution API (formato da v2)."""
+        client.post(
+            f"{self.base_url}/instance/create",
+            headers=self._headers,
+            json={
+                "instanceName": self.instancia,
+                "integration": "WHATSAPP-BAILEYS",
+                "qrcode": True,
+            },
+        )
+
+    def _pedir_qrcode(self, client: httpx.Client) -> StatusConexao:
         """Busca o QR Code para o vendedor escanear e conectar o número."""
+        detalhe = "Leia o código com o WhatsApp do celular que vai enviar as cobranças."
         try:
             resp = client.get(
                 f"{self.base_url}/instance/connect/{self.instancia}",
@@ -139,16 +194,17 @@ class EvolutionWhatsAppClient:
 _simulador = SimuladorWhatsAppClient()
 
 
-def get_whatsapp_client() -> WhatsAppClient:
-    """Escolhe a implementação conforme a configuração.
+def get_whatsapp_client(vendedor_id: uuid.UUID) -> WhatsAppClient:
+    """O WhatsApp **deste vendedor**. Cada vendedor conecta o próprio número.
 
     Sem `EVOLUTION_API_KEY` preenchida, o sistema roda em modo simulador. O que
-    permite usar e demonstrar todo o fluxo sem um número conectado.
+    permite usar e demonstrar todo o fluxo sem um número conectado. O simulador
+    é um só para todos: ele não envia nada, então não há número para separar.
     """
     if settings.EVOLUTION_API_URL and settings.EVOLUTION_API_KEY:
         return EvolutionWhatsAppClient(
             base_url=settings.EVOLUTION_API_URL,
             api_key=settings.EVOLUTION_API_KEY,
-            instancia=settings.EVOLUTION_INSTANCIA,
+            instancia=nome_da_instancia(vendedor_id),
         )
     return _simulador

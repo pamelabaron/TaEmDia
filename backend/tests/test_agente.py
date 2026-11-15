@@ -11,6 +11,7 @@ from app.modules.cobrancas.repository import (
     RespostaRepository,
 )
 from app.modules.whatsapp.client import SimuladorWhatsAppClient
+from tests.webhook_evolution import corpo_evolution
 
 HOJE = date.today()
 NUMERO = "5547999990001"
@@ -57,7 +58,7 @@ def cenario(db, vendedor):
 class TestRespostasDoDevedor:
     def test_opcao_1_registra_e_marca_aguardando(self, agente, cenario, db):
         """RN: 'já paguei' NÃO confirma o pagamento. Só sinaliza para o vendedor."""
-        r = agente.processar_resposta(NUMERO, "1")
+        r = agente.processar_resposta(cenario["venda"].vendedor_id, NUMERO, "1")
         assert r.processada is True
         assert r.opcao == "1_ja_paguei"
 
@@ -66,38 +67,40 @@ class TestRespostasDoDevedor:
         assert cenario["parcelas"][0].data_pagamento is None
 
     def test_opcao_2_registra_sem_alterar_a_parcela(self, agente, cenario, db):
-        r = agente.processar_resposta(NUMERO, "2")
+        r = agente.processar_resposta(cenario["venda"].vendedor_id, NUMERO, "2")
         assert r.opcao == "2_pago_hoje"
         db.refresh(cenario["parcelas"][0])
         assert cenario["parcelas"][0].aguardando_confirmacao is False
 
     def test_opcao_3_registra_a_negativa(self, agente, cenario):
-        assert agente.processar_resposta(NUMERO, "3").opcao == "3_nao_consigo"
+        assert agente.processar_resposta(cenario["venda"].vendedor_id, NUMERO, "3").opcao == "3_nao_consigo"
 
     def test_resposta_vai_para_a_parcela_mais_antiga_em_aberto(self, agente, cenario, db):
         """RN14: associa à parcela de vencimento mais antigo."""
-        agente.processar_resposta(NUMERO, "1")
+        agente.processar_resposta(cenario["venda"].vendedor_id, NUMERO, "1")
         db.refresh(cenario["parcelas"][0])
         db.refresh(cenario["parcelas"][1])
         assert cenario["parcelas"][0].aguardando_confirmacao is True
         assert cenario["parcelas"][1].aguardando_confirmacao is False
 
-    def test_texto_livre_e_ignorado_com_aviso(self, agente, cenario, whatsapp):
-        r = agente.processar_resposta(NUMERO, "oi, tudo bem?")
+    def test_texto_livre_nao_recebe_resposta_automatica(self, agente, cenario, whatsapp):
+        """O número é o WhatsApp do próprio vendedor: o texto livre chega no
+        celular dele, e é ele quem responde. Um robô mandando "fale com o
+        vendedor" pelo número do vendedor não faria sentido."""
+        r = agente.processar_resposta(cenario["venda"].vendedor_id, NUMERO, "oi, tudo bem?")
         assert r.processada is False
         assert r.motivo == "texto_livre_ignorado"
-        assert len(whatsapp.enviadas) == 1
-        assert "apenas ao recebimento de cobranças" in whatsapp.enviadas[0][1]
+        assert whatsapp.enviadas == []
 
     def test_resposta_repetida_e_processada_uma_unica_vez(self, agente, cenario):
         """RN12/FE04: a mesma opção só conta uma vez por parcela."""
-        assert agente.processar_resposta(NUMERO, "1").processada is True
-        segunda = agente.processar_resposta(NUMERO, "1")
+        assert agente.processar_resposta(cenario["venda"].vendedor_id, NUMERO, "1").processada is True
+        segunda = agente.processar_resposta(cenario["venda"].vendedor_id, NUMERO, "1")
         assert segunda.processada is False
         assert segunda.motivo == "resposta_duplicada"
 
     def test_numero_desconhecido(self, agente, cenario):
-        r = agente.processar_resposta("5547000000000", "1")
+        r = agente.processar_resposta(cenario["venda"].vendedor_id, "5547000000000", "1")
         assert r.processada is False
         assert r.motivo == "numero_sem_parcela_aberta"
 
@@ -105,7 +108,7 @@ class TestRespostasDoDevedor:
         for p in cenario["parcelas"]:
             p.data_pagamento = HOJE
         db.commit()
-        assert agente.processar_resposta(NUMERO, "1").processada is False
+        assert agente.processar_resposta(cenario["venda"].vendedor_id, NUMERO, "1").processada is False
 
 
 class TestResumoDiario:
@@ -129,7 +132,7 @@ class TestResumoDiario:
         assert "R$ 100,00" in texto
 
     def test_resumo_agrupa_as_respostas_por_tipo(self, agente, cenario, db, vendedor):
-        agente.processar_resposta(NUMERO, "1")
+        agente.processar_resposta(cenario["venda"].vendedor_id, NUMERO, "1")
         texto = agente.montar_resumo(vendedor.id, HOJE)
         assert "Já paguei: 1" in texto
         assert "Vou pagar hoje: 0" in texto
@@ -151,17 +154,80 @@ class TestResumoDiario:
         assert agente.enviar_resumo(vendedor.id, vendedor.whatsapp_numero, HOJE) is None
 
 
+class TestRespostaSoNoVendedorQueCobrou:
+    """RNF07. Cada vendedor tem o próprio WhatsApp; a resposta que chega pelo
+    número de um nunca mexe na carteira de outro."""
+
+    @pytest.fixture()
+    def outra_vendedora(self, db):
+        from tests.conftest import _criar_vendedor
+
+        return _criar_vendedor(db, "outra@teste.local", "Outra", None)
+
+    @pytest.fixture()
+    def parcela_da_outra(self, db, outra_vendedora):
+        """O MESMO devedor (mesmo número) também compra da outra vendedora."""
+        from app.modules.clientes.models import Cliente
+        from app.modules.vendas.models import Parcela, Venda
+
+        cliente = Cliente(vendedor_id=outra_vendedora.id, nome="Rosangela", whatsapp_numero=NUMERO)
+        db.add(cliente)
+        db.commit()
+        # Vence antes da parcela do cenário: seria a "mais antiga" se a busca
+        # olhasse todas as vendedoras.
+        venda = Venda(vendedor_id=outra_vendedora.id, cliente_id=cliente.id, valor_total=50,
+                      num_parcelas=1, data_primeira_parcela=HOJE - timedelta(days=90))
+        db.add(venda)
+        db.commit()
+        parcela = Parcela(venda_id=venda.id, numero_parcela=1, valor=50,
+                          data_vencimento=HOJE - timedelta(days=90))
+        db.add(parcela)
+        db.commit()
+        return parcela
+
+    def test_resposta_nao_toca_a_parcela_da_outra(self, agente, cenario, parcela_da_outra, db):
+        agente.processar_resposta(cenario["venda"].vendedor_id, NUMERO, "1")
+        db.refresh(parcela_da_outra)
+        db.refresh(cenario["parcelas"][0])
+        assert parcela_da_outra.aguardando_confirmacao is False
+        assert cenario["parcelas"][0].aguardando_confirmacao is True
+
+    def test_numero_sem_o_nono_digito_acha_o_devedor(self, agente, cenario, db):
+        """O WhatsApp às vezes identifica o celular sem o nono dígito."""
+        sem_o_nove = NUMERO[:4] + NUMERO[5:]
+        r = agente.processar_resposta(cenario["venda"].vendedor_id, sem_o_nove, "1")
+        assert r.processada is True
+
+
 class TestWebhook:
     def test_webhook_processa_resposta(self, cliente_http, cenario):
-        resp = cliente_http.post("/whatsapp/webhook", json={"numero": NUMERO, "texto": "1"})
+        corpo = corpo_evolution(cenario["venda"].vendedor_id, NUMERO, "1")
+        resp = cliente_http.post("/whatsapp/webhook", json=corpo)
         assert resp.status_code == 200
         assert resp.json()["processada"] is True
 
     def test_webhook_nao_exige_autenticacao(self, cliente_http, cenario):
         """Quem chama é o serviço de WhatsApp, não o navegador."""
-        resp = cliente_http.post("/whatsapp/webhook", json={"numero": NUMERO, "texto": "2"})
+        corpo = corpo_evolution(cenario["venda"].vendedor_id, NUMERO, "2")
+        resp = cliente_http.post("/whatsapp/webhook", json=corpo)
         assert resp.status_code != 401
 
     def test_webhook_ignora_texto_livre(self, cliente_http, cenario):
-        resp = cliente_http.post("/whatsapp/webhook", json={"numero": NUMERO, "texto": "bom dia"})
+        corpo = corpo_evolution(cenario["venda"].vendedor_id, NUMERO, "bom dia")
+        resp = cliente_http.post("/whatsapp/webhook", json=corpo)
         assert resp.json()["processada"] is False
+
+    def test_outro_evento_responde_200_sem_processar(self, cliente_http, cenario):
+        """A Evolution manda tudo pelo mesmo endereço. Recusar com erro a faria
+        tentar de novo, sem fim."""
+        resp = cliente_http.post("/whatsapp/webhook",
+                                 json={"event": "connection.update", "data": {"state": "open"}})
+        assert resp.status_code == 200
+        assert resp.json() == {"processada": False, "motivo": "evento_ignorado", "opcao": None}
+
+    def test_instancia_que_nao_e_de_vendedor_nenhum_e_ignorada(self, cliente_http, cenario):
+        corpo = corpo_evolution(cenario["venda"].vendedor_id, NUMERO, "1")
+        corpo["instance"] = "instancia-alheia"
+        resp = cliente_http.post("/whatsapp/webhook", json=corpo)
+        assert resp.status_code == 200
+        assert resp.json()["motivo"] == "evento_ignorado"

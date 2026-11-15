@@ -17,6 +17,8 @@ import { dataHoraLocal } from '../../core/datas';
 import { EsqueletoComponent } from '../../core/esqueleto.component';
 import { EstadoErroComponent } from '../../core/estado-erro.component';
 import { EstadoVazioComponent } from '../../core/estado-vazio.component';
+import { formatarDinheiro } from '../../core/dinheiro';
+import { motivoDoErro } from '../../core/erros';
 
 interface Aba { situacao: SituacaoComprovante; titulo: string; }
 
@@ -304,7 +306,7 @@ export class AssinaturasComponent implements OnInit {
         // Só revoga depois que a aba teve tempo de carregar.
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
       },
-      error: () => this.aviso.open('Não foi possível abrir o comprovante.', 'OK',
+      error: () => this.aviso.open('Não deu para abrir o comprovante.', 'OK',
                                    { duration: 4000 }),
     });
   }
@@ -320,7 +322,7 @@ export class AssinaturasComponent implements OnInit {
       },
       error: (erro) => {
         this.agindo.set(false);
-        this.aviso.open(erro.error?.detail ?? 'Não foi possível aprovar.', 'OK',
+        this.aviso.open(motivoDoErro(erro, 'Não deu para aprovar.'), 'OK',
                         { duration: 4000 });
       },
     });
@@ -342,11 +344,11 @@ export class AssinaturasComponent implements OnInit {
         this.aviso.open('Comprovante recusado.', 'OK', { duration: 3000 });
         this.carregar();
       },
-      error: (erro) => this.aviso.open(erro.error?.detail ?? 'Não foi possível recusar.', 'OK',
+      error: (erro) => this.aviso.open(motivoDoErro(erro, 'Não deu para recusar.'), 'OK',
                                        { duration: 4000 }),
     });
   }
 
-  dinheiro(v: number): string { return 'R$ ' + v.toFixed(2).replace('.', ','); }
+  readonly dinheiro = formatarDinheiro;
   dataHora(iso: string): string { return dataHoraLocal(iso); }
 }

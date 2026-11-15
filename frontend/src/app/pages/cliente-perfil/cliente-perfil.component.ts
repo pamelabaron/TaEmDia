@@ -10,10 +10,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { CobrancasService } from '../../core/cobrancas.service';
 import { PerfilCliente, VendasService } from '../../core/vendas.service';
-import { bloqueadoPorAssinatura } from '../../core/erros';
+import { bloqueadoPorAssinatura, motivoDoErro } from '../../core/erros';
 import { EsqueletoComponent } from '../../core/esqueleto.component';
 import { EstadoErroComponent } from '../../core/estado-erro.component';
 import { EstadoVazioComponent } from '../../core/estado-vazio.component';
+import { formatarDinheiro } from '../../core/dinheiro';
 
 @Component({
   selector: 'app-cliente-perfil',
@@ -77,9 +78,14 @@ import { EstadoVazioComponent } from '../../core/estado-vazio.component';
                 <input matInput type="date" [min]="dataMinima" [max]="dataMaxima"
                        [(ngModel)]="nova.data_primeira_parcela" name="data" />
               </mat-form-field>
-              <button mat-raised-button color="primary" [disabled]="salvando()" (click)="salvarVenda()">
-                Registrar venda
-              </button>
+              <div class="acoes-form">
+                <button mat-stroked-button [disabled]="salvando()" (click)="cancelarVenda()">
+                  Cancelar
+                </button>
+                <button mat-raised-button color="primary" [disabled]="salvando()" (click)="salvarVenda()">
+                  <mat-icon>save</mat-icon> Registrar venda
+                </button>
+              </div>
             </mat-card-content>
           </mat-card>
         }
@@ -216,6 +222,12 @@ export class ClientePerfilComponent implements OnInit {
   voltar(): void { this.router.navigate(['/clientes']); }
   alternarForm(): void { this.mostrarForm.update((v) => !v); }
 
+  /** Desiste da venda: limpa o que foi digitado e fecha o formulário. */
+  cancelarVenda(): void {
+    this.nova = { valor_total: null, num_parcelas: 1, data_primeira_parcela: '' };
+    this.mostrarForm.set(false);
+  }
+
   salvarVenda(): void {
     if (!this.nova.valor_total || this.nova.valor_total < 1) {
       this.snack.open('Informe um valor de pelo menos R$ 1,00.', 'OK', { duration: 3000 }); return;
@@ -227,7 +239,7 @@ export class ClientePerfilComponent implements OnInit {
       return;
     }
     if (!this.nova.num_parcelas || this.nova.num_parcelas < 1 || this.nova.num_parcelas > 60) {
-      this.snack.open('Número de parcelas deve ser entre 1 e 60.', 'OK', { duration: 3000 }); return;
+      this.snack.open('O número de parcelas vai de 1 a 60.', 'OK', { duration: 3000 }); return;
     }
     if (!this.nova.data_primeira_parcela) {
       this.snack.open('Informe a data da 1ª parcela.', 'OK', { duration: 3000 }); return;
@@ -280,8 +292,9 @@ export class ClientePerfilComponent implements OnInit {
         this.cobrando.set(false);
         if (bloqueadoPorAssinatura(erro)) return;
         const msg = erro.status === 502
-          ? "WhatsApp indisponível. A mensagem ficou na fila e será reenviada."
-          : "Não foi possível enviar a cobrança.";
+          ? "O WhatsApp está fora do ar. A mensagem ficou na fila e sai sozinha quando ele voltar."
+          // 409: o servidor diz por que não cobra (parcela paga, venda cancelada).
+          : motivoDoErro(erro, "Não deu para enviar a cobrança.");
         this.snack.open(msg, "OK", { duration: 5000 });
       },
     });
@@ -297,7 +310,7 @@ export class ClientePerfilComponent implements OnInit {
     });
   }
 
-  dinheiro(v: number): string { return 'R$ ' + v.toFixed(2).replace('.', ','); }
+  readonly dinheiro = formatarDinheiro;
   data(iso: string): string { const [a, m, d] = iso.split('-'); return `${d}/${m}/${a}`; }
   rotuloStatus(s: string): string {
     return { pendente: 'Pendente', atrasada: 'Atrasada', aguardando_confirmacao: 'Aguardando', paga: 'Paga' }[s] ?? s;

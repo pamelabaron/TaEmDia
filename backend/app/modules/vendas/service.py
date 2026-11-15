@@ -7,6 +7,7 @@ from decimal import Decimal
 from app.modules.clientes.repository import ClienteRepository
 from app.modules.vendas.models import Parcela, Venda
 from app.modules.vendas.repository import ParcelaRepository, VendaRepository
+from app.modules.cobrancas.regras import hoje_brasilia
 
 
 class ClienteInexistenteError(Exception):
@@ -51,7 +52,7 @@ def _dividir_valor(valor_total: float, num_parcelas: int) -> list[Decimal]:
 
 def calcular_status(parcela: Parcela, hoje: date | None = None) -> str:
     """Deriva o status da parcela conforme o ciclo de vida do RFC (RN09)."""
-    hoje = hoje or date.today()
+    hoje = hoje or hoje_brasilia()
     if parcela.data_pagamento is not None:
         return "paga"
     if parcela.aguardando_confirmacao:
@@ -129,10 +130,12 @@ class VendasService:
             raise ParcelaNaoEncontradaError()
         if parcela.data_pagamento is not None:
             raise OperacaoInvalidaError("Esta parcela já está paga.")
-        parcela.data_pagamento = date.today()
+        if parcela.venda.status == "cancelada":
+            raise OperacaoInvalidaError("Esta venda foi cancelada. Não há o que dar baixa.")
+        parcela.data_pagamento = hoje_brasilia()
         parcela.aguardando_confirmacao = False
         self.parcelas.salvar()
-        # (Sprint 3+) aqui dispararemos o recálculo do ranking do cliente.
+
         return parcela
 
     def cancelar_venda(self, vendedor_id: uuid.UUID, venda_id: uuid.UUID) -> Venda:

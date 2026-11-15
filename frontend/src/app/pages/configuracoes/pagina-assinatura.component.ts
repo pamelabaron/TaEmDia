@@ -10,7 +10,7 @@ import { MinhaAssinaturaComponent } from './minha-assinatura.component';
   template: `
     <div class="pagina-config">
       <h2>Minha assinatura</h2>
-      <p class="ajuda">Situação, pagamento e histórico dos comprovantes enviados.</p>
+      <p class="ajuda">Como está a sua assinatura e os comprovantes que você já mandou.</p>
       <app-minha-assinatura />
     </div>
   `,

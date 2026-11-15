@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
+from app.modules.clientes.regras import normalizar_telefone, so_digitos
+
 #: Por onde o resumo diário chega ao vendedor.
 CanalResumo = Literal["whatsapp", "email", "ambos"]
 
@@ -42,16 +44,16 @@ class ConfiguracaoUpdate(BaseModel):
 
     @field_validator("whatsapp_resumo")
     @classmethod
-    def so_numeros(cls, valor: str | None) -> str | None:
-        """Guarda só dígitos: quem digita costuma pôr parênteses e traço."""
-        if valor is None:
+    def numero_do_whatsapp(cls, valor: str | None) -> str | None:
+        """Guarda como o cadastro de cliente guarda: 55, DDD e número (RN-C01).
+
+        A tela mostra "(47) 99999-0000", sem o 55. Guardar só esses dígitos
+        deixaria o resumo sem destino: o WhatsApp não entrega sem o código do
+        país. Campo apagado volta a usar o número do vendedor.
+        """
+        if valor is None or not so_digitos(valor):
             return None
-        limpo = "".join(c for c in valor if c.isdigit())
-        if not limpo:
-            return None
-        if len(limpo) < 10:
-            raise ValueError("Informe o número com DDD.")
-        return limpo
+        return normalizar_telefone(valor)
 
     @model_validator(mode="after")
     def exigir_endereco_quando_escolhe_email(self) -> "ConfiguracaoUpdate":

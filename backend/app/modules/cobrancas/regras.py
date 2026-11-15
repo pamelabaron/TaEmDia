@@ -80,7 +80,12 @@ def escolher_tipo(
 
 
 def formatar_dinheiro(valor) -> str:
-    return "R$ " + f"{float(valor):.2f}".replace(".", ",")
+    """ "R$ 1.234,50": ponto no milhar, vírgula nos centavos.
+
+    É o valor que vai na mensagem do cliente e no PDF. Sem o ponto de milhar,
+    uma parcela de mil reais saía como "R$ 1000,00".
+    """
+    return "R$ " + f"{float(valor):,.2f}".replace(",", "@").replace(".", ",").replace("@", ".")
 
 
 def montar_contexto(nome_cliente: str, valor, data_vencimento: date, hoje: date) -> dict:
@@ -109,8 +114,3 @@ def interpretar_resposta(texto: str) -> str | None:
     mapa = {"1": "1_ja_paguei", "2": "2_pago_hoje", "3": "3_nao_consigo"}
     return mapa.get(limpo)
 
-
-RESPOSTA_CANAL_FECHADO = (
-    "Este canal é destinado apenas ao recebimento de cobranças. "
-    "Para mais informações, entre em contato diretamente com o vendedor."
-)

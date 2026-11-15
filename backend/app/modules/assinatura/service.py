@@ -6,6 +6,7 @@ from app.modules.assinatura import regras
 from app.modules.assinatura.models import Assinatura, PagamentoAssinatura
 from app.modules.assinatura.repository import AssinaturaRepository
 from app.core.relogio import agora_utc
+from app.modules.cobrancas.regras import hoje_brasilia
 
 
 class AssinaturaService:
@@ -22,7 +23,7 @@ class AssinaturaService:
 
     def iniciar_teste(self, vendedor_id: uuid.UUID, hoje: date | None = None) -> Assinatura:
         """RN-A01. Chamado uma vez, quando a conta é criada."""
-        hoje = hoje or date.today()
+        hoje = hoje or hoje_brasilia()
         existente = self.repo.buscar(vendedor_id)
         if existente is not None:
             return existente
@@ -32,14 +33,14 @@ class AssinaturaService:
         )
 
     def situacao(self, vendedor_id: uuid.UUID, hoje: date | None = None) -> str:
-        return regras.situacao(self._vigencia(vendedor_id), hoje or date.today())
+        return regras.situacao(self._vigencia(vendedor_id), hoje or hoje_brasilia())
 
     def pode_escrever(self, vendedor_id: uuid.UUID, hoje: date | None = None) -> bool:
-        return regras.pode_escrever(self._vigencia(vendedor_id), hoje or date.today())
+        return regras.pode_escrever(self._vigencia(vendedor_id), hoje or hoje_brasilia())
 
     def resumo(self, vendedor_id: uuid.UUID, hoje: date | None = None) -> dict:
         """O que a tela "Minha assinatura" mostra."""
-        hoje = hoje or date.today()
+        hoje = hoje or hoje_brasilia()
         linha = self.repo.buscar(vendedor_id)
         vigencia = (
             regras.Vigencia(valido_ate=linha.valido_ate, origem=linha.origem) if linha else None
@@ -82,7 +83,7 @@ class AssinaturaService:
         self, pagamento_id: uuid.UUID, admin_id: uuid.UUID, hoje: date | None = None
     ) -> PagamentoAssinatura:
         """RN-A02. Soma 30 dias a max(hoje, validade atual)."""
-        hoje = hoje or date.today()
+        hoje = hoje or hoje_brasilia()
         pagamento = self._pendente(pagamento_id)
 
         nova = regras.renovar(self._vigencia(pagamento.vendedor_id), hoje)

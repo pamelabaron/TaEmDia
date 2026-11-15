@@ -65,8 +65,13 @@ const TIPO_LABEL: Record<string, string> = {
           <mat-card class="tpl">
             <div class="tpl-topo">
               <span class="tipo">{{ rotuloTipo(t.tipo) }}</span>
-              <mat-slide-toggle [(ngModel)]="t.ativo" [name]="'ativo-' + t.id">Ativo</mat-slide-toggle>
+              <mat-slide-toggle [(ngModel)]="t.ativo" [name]="'ativo-' + t.id">
+                {{ t.ativo ? 'Ligada' : 'Desligada' }}
+              </mat-slide-toggle>
             </div>
+            @if (!t.ativo) {
+              <p class="desligada">Desligada, esta mensagem não é enviada sozinha.</p>
+            }
 
             <mat-form-field appearance="outline" class="campo">
               <mat-label>Título</mat-label>
@@ -91,9 +96,15 @@ const TIPO_LABEL: Record<string, string> = {
               <p>{{ renderizar(t.corpo) }}</p>
             </div>
 
-            <button mat-raised-button color="primary" [disabled]="salvando()" (click)="salvar(t)">
-              <mat-icon>save</mat-icon> Salvar
-            </button>
+            <div class="acoes-form">
+              <button mat-stroked-button [disabled]="salvando() || !mudou(t)" (click)="cancelar(t)">
+                Cancelar
+              </button>
+              <button mat-raised-button color="primary" [disabled]="salvando() || !mudou(t)"
+                      (click)="salvar(t)">
+                <mat-icon>save</mat-icon> Salvar
+              </button>
+            </div>
           </mat-card>
         }
       }
@@ -107,6 +118,7 @@ const TIPO_LABEL: Record<string, string> = {
     .tpl-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .tipo { font-weight: 600; color: var(--lilas-300); }
     .campo { width: 100%; }
+    .desligada { color: var(--alerta); font-size: 0.85rem; margin: -4px 0 12px; }
     .variaveis { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     .variaveis .rot { color: var(--texto-suave); font-size: 0.85rem; }
     .chip-var { font-size: 0.75rem; min-width: 0; padding: 0 12px; }
@@ -125,15 +137,39 @@ export class TemplatesComponent implements OnInit {
   readonly salvando = signal<boolean>(false);
   readonly variaveis = VARIAVEIS;
 
+  /** O último estado salvo de cada mensagem, para o Cancelar ter a que voltar. */
+  private salvos = new Map<string, Pick<Template, 'titulo' | 'corpo' | 'ativo'>>();
+
   ngOnInit(): void { this.carregar(); }
 
   carregar(): void {
     this.carregando.set(true);
     this.erro.set(false);
     this.service.listar().subscribe({
-      next: (lista) => { this.templates = lista; this.carregando.set(false); },
+      next: (lista) => {
+        this.templates = lista;
+        lista.forEach((t) => this.lembrar(t));
+        this.carregando.set(false);
+      },
       error: () => { this.carregando.set(false); this.erro.set(true); },
     });
+  }
+
+  private lembrar(t: Template): void {
+    this.salvos.set(t.id, { titulo: t.titulo, corpo: t.corpo, ativo: t.ativo });
+  }
+
+  /** A mensagem está diferente do que foi salvo? Sem mudança, os botões
+   *  ficam apagados, como nas telas de configuração. */
+  mudou(t: Template): boolean {
+    const s = this.salvos.get(t.id);
+    return !s || s.titulo !== t.titulo || s.corpo !== t.corpo || s.ativo !== t.ativo;
+  }
+
+  /** Volta a mensagem ao último texto salvo. */
+  cancelar(t: Template): void {
+    const s = this.salvos.get(t.id);
+    if (s) Object.assign(t, s);
   }
 
   rotuloTipo(tipo: string): string { return TIPO_LABEL[tipo] ?? tipo; }
@@ -151,7 +187,11 @@ export class TemplatesComponent implements OnInit {
   salvar(t: Template): void {
     this.salvando.set(true);
     this.service.editar(t.id, { titulo: t.titulo, corpo: t.corpo, ativo: t.ativo }).subscribe({
-      next: () => { this.salvando.set(false); this.snack.open('Mensagem salva', 'OK', { duration: 3000 }); },
+      next: () => {
+        this.salvando.set(false);
+        this.lembrar(t);
+        this.snack.open('Mensagem salva', 'OK', { duration: 3000 });
+      },
       error: (erro) => {
         this.salvando.set(false);
         if (bloqueadoPorAssinatura(erro)) return;

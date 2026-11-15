@@ -40,7 +40,7 @@ const ROTULO_STATUS: Record<string, string> = {
   template: `
     <div class="pagina">
       <h2>Cobranças</h2>
-      <p class="ajuda">Histórico das mensagens enviadas pelo sistema.</p>
+      <p class="ajuda">Tudo o que o sistema já mandou para os seus clientes.</p>
 
       <mat-tab-group (selectedTabChange)="trocarPeriodo($event.index)">
         <mat-tab label="Hoje"></mat-tab>

@@ -100,10 +100,10 @@ class TestExibicaoDoTelefone:
     """Guardado é só dígito; na tela a pessoa lê como está acostumada."""
 
     def test_celular_brasileiro(self):
-        assert formatar_telefone("5547999990000") == "55 (47) 99999-0000"
+        assert formatar_telefone("5547999990000") == "(47) 99999-0000"
 
     def test_fixo_brasileiro(self):
-        assert formatar_telefone("554733330000") == "55 (47) 3333-0000"
+        assert formatar_telefone("554733330000") == "(47) 3333-0000"
 
     def test_numero_de_fora_nao_ganha_formato_brasileiro(self):
         """Só o "+" na frente: o dado guardado não diz onde o código do país

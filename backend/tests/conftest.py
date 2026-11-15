@@ -17,6 +17,12 @@ URL_TESTE = URL_BASE.rsplit("/", 1)[0] + "/taemdia_test"
 os.environ["DATABASE_URL"] = URL_TESTE
 # O agendador não deve rodar durante os testes.
 os.environ["AGENDADOR_ATIVO"] = "false"
+# Nem a gravação do monitoramento em segundo plano: os testes leem o coletor.
+os.environ["MONITORAMENTO_ATIVO"] = "false"
+# Teste nunca fala com o WhatsApp de verdade. Quando o .env da máquina tem a
+# chave real (modo real ligado), a suíte herdava a chave, e um teste que passa
+# pela API mandaria mensagem pelo número conectado. Sem a chave vale o simulador.
+os.environ["EVOLUTION_API_KEY"] = ""
 
 from app.db.base import Base  # noqa: E402  (import após ajustar a variável)
 from app.db.session import get_db  # noqa: E402

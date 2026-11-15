@@ -6,6 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { EstadoErroComponent } from '../../core/estado-erro.component';
 import { Ranking, RankingCliente, RankingService } from '../../core/ranking.service';
 
 const ROTULO: Record<string, string> = {
@@ -20,7 +21,7 @@ const ROTULO: Record<string, string> = {
   standalone: true,
   imports: [
     FormsModule, MatCardModule, MatIconModule, MatFormFieldModule,
-    MatSelectModule, MatProgressSpinnerModule,
+    MatSelectModule, MatProgressSpinnerModule, EstadoErroComponent,
   ],
   template: `
     <div class="pagina">
@@ -38,6 +39,11 @@ const ROTULO: Record<string, string> = {
 
       @if (carregando()) {
         <div class="centro"><mat-spinner diameter="40"></mat-spinner></div>
+      } @else if (erro()) {
+        <app-estado-erro
+          titulo="Não deu para carregar o ranking"
+          texto="Pode ter sido a conexão. O histórico dos seus clientes continua guardado."
+          (aoTentar)="carregar()" />
       } @else {
         @if (dados(); as d) {
           <div class="cards">
@@ -120,15 +126,18 @@ export class RankingComponent implements OnInit {
 
   readonly dados = signal<Ranking | null>(null);
   readonly carregando = signal<boolean>(true);
+  /** A carga falhou. Sem isto a tela ficava em branco, sem aviso nem saída. */
+  readonly erro = signal<boolean>(false);
   meses = 12;
 
   ngOnInit(): void { this.carregar(); }
 
   carregar(): void {
     this.carregando.set(true);
+    this.erro.set(false);
     this.service.carregar(this.meses).subscribe({
       next: (d) => { this.dados.set(d); this.carregando.set(false); },
-      error: () => this.carregando.set(false),
+      error: () => { this.carregando.set(false); this.erro.set(true); },
     });
   }
 

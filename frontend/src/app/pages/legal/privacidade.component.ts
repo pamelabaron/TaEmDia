@@ -70,6 +70,8 @@ import { RouterLink } from '@angular/router';
           <li>Configurações de uso: horários de envio, textos das mensagens,
               número de WhatsApp que envia as cobranças</li>
           <li>Comprovantes de pagamento da assinatura, quando enviados</li>
+          <li>Registro de acesso: o endereço IP, as telas e ações usadas no
+              sistema, com o horário, e a velocidade com que as telas abriram</li>
         </ul>
         <h3>Dos clientes do vendedor</h3>
         <ul>
@@ -91,6 +93,11 @@ import { RouterLink } from '@angular/router';
           parcelas e vencimentos, enviar as cobranças nas datas certas,
           registrar o que foi pago, e mostrar os relatórios dessa atividade.
           Nenhum dado é usado para outra finalidade.
+        </p>
+        <p>
+          O registro de acesso serve à segurança e ao diagnóstico: perceber
+          tentativas de invasão, bloquear quem abusa do sistema e achar o que
+          está lento ou com erro. Só a administração do sistema o vê.
         </p>
         <p>
           <strong>Nada é vendido, cedido ou compartilhado</strong> com
@@ -125,6 +132,10 @@ import { RouterLink } from '@angular/router';
           apagados em até 30 dias, com uma exceção: registros que a lei obrigue
           a manter, como comprovantes relacionados a pagamentos, permanecem
           pelo prazo legal.
+        </p>
+        <p>
+          O registro de acesso é apagado automaticamente depois de
+          <strong>14 dias</strong>.
         </p>
       </section>
 

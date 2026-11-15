@@ -43,6 +43,9 @@ class Settings(BaseSettings):
 
     # Agendador de tarefas em segundo plano
     AGENDADOR_ATIVO: bool = True
+    # Grava as requisições para o painel de monitoramento da administração.
+    # Os testes desligam: eles leem o coletor direto, sem a thread de fundo.
+    MONITORAMENTO_ATIVO: bool = True
 
     # --- Assinatura ---------------------------------------------------------
     # Administradores que conferem comprovantes. Fica em variável de ambiente,
@@ -71,6 +74,16 @@ class Settings(BaseSettings):
     def origens_permitidas(self) -> list[str]:
         """Origens liberadas no CORS (separe por vírgula para aceitar mais de uma)."""
         return [origem.strip() for origem in self.FRONTEND_URL.split(",") if origem.strip()]
+
+    @property
+    def endereco_do_site(self) -> str:
+        """Para onde o login devolve a pessoa: o primeiro endereço da lista.
+
+        FRONTEND_URL pode ter vários, separados por vírgula, para o CORS. O
+        retorno do login precisa de um só.
+        """
+        origens = self.origens_permitidas
+        return origens[0].rstrip("/") if origens else ""
 
     def validar_para_producao(self) -> list[str]:
         """Lista os problemas de configuração que impedem subir em produção."""

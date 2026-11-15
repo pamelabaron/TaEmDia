@@ -6,7 +6,8 @@ da revisão de código da N1). Esta função devolve o mesmo valor pelo caminho
 recomendado.
 
 Para "que dia é hoje" use hoje_brasilia(), em cobrancas/regras.py: o dia do
-sistema é o de Brasília (RN11).
+sistema é o de Brasília (RN11). Vale para todos os módulos, e
+tests/test_dia_de_hoje_no_sistema.py confere.
 """
 from datetime import datetime, timezone
 

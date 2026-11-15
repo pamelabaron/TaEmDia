@@ -286,7 +286,7 @@ class TestOAgendadorChamaOReenvio:
 
         ordem = []
         monkeypatch.setattr(agendador, "dentro_horario_comercial", lambda: True)
-        monkeypatch.setattr(agendador, "get_whatsapp_client", lambda: SimuladorWhatsAppClient())
+        monkeypatch.setattr(agendador, "get_whatsapp_client", lambda vid: SimuladorWhatsAppClient())
         monkeypatch.setattr(CobrancaService, "reenviar_pendentes",
                             lambda self, vid, hoje=None: ordem.append(("reenvio", vid)) or 0)
         monkeypatch.setattr(CobrancaService, "varrer_e_cobrar",

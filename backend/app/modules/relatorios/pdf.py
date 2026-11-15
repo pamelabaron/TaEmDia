@@ -2,6 +2,8 @@
 from datetime import date
 from html import escape
 
+from app.modules.cobrancas.regras import formatar_dinheiro, hoje_brasilia
+
 ESTILO = """
   @page { size: A4; margin: 1.6cm; }
   body { font-family: Helvetica, Arial, sans-serif; color: #222; font-size: 11px; }
@@ -26,8 +28,8 @@ ESTILO = """
 """
 
 
-def _dinheiro(valor) -> str:
-    return "R$ " + f"{float(valor):,.2f}".replace(",", "@").replace(".", ",").replace("@", ".")
+#: Uma função só para o sistema inteiro (mensagem, tela e PDF).
+_dinheiro = formatar_dinheiro
 
 
 def _data(d: date | None) -> str:
@@ -49,7 +51,7 @@ def montar_html(
     hoje: date | None = None,
 ) -> str:
     """Monta o HTML do relatório. Separado da geração do PDF para facilitar os testes."""
-    hoje = hoje or date.today()
+    hoje = hoje or hoje_brasilia()
     rotulos = {"paga": "Paga", "atrasada": "Atrasada", "pendente": "Pendente"}
 
     linhas = []

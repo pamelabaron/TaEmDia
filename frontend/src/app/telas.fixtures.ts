@@ -44,7 +44,7 @@ const CLIENTE = {
   id: '1',
   nome: 'Rosangela Ferreira',
   whatsapp_numero: '5547999990000',
-  whatsapp_formatado: '55 (47) 99999-0000',
+  whatsapp_formatado: '(47) 99999-0000',
   cpf: null,
   endereco: null,
   envio_auto_ativo: true,

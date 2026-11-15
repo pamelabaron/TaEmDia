@@ -85,7 +85,7 @@ class ClienteOut(BaseModel):
     @computed_field
     @property
     def whatsapp_formatado(self) -> str:
-        """Como o número aparece na tela: "55 (47) 99999-0000".
+        """Como o número aparece na tela: "(47) 99999-0000".
 
         Vem pronto da API para que a tela não repita a regra de formatação
         e as duas nunca discordem.

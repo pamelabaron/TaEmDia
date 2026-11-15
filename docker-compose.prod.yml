@@ -86,19 +86,34 @@ services:
       - backend
       - frontend
 
+  # WhatsApp: um número por vendedor, cada um numa "instância" da Evolution.
+  # Só sobe com COMPOSE_PROFILES=whatsapp no .env do servidor.
   evolution:
-    image: atendai/evolution-api:v2.1.1
+    # A imagem antiga (atendai/evolution-api) saiu do Docker Hub.
+    image: evoapicloud/evolution-api:v2.3.7
     restart: unless-stopped
     profiles: ["whatsapp"]
+    # O servidor tem 909 MB. Parada ela usa uns 224 MB (medido em 2026-11-11);
+    # o teto impede que ela tome a memória da API.
+    mem_limit: 450m
     environment:
       AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY}
-      DATABASE_ENABLED: "false"
+      # A versão 2 exige banco. Usa o mesmo PostgreSQL, num banco à parte
+      # ("evolution"), que ela mesma cria ao subir.
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/evolution?schema=public"
+      DATABASE_CONNECTION_CLIENT_NAME: taemdia
       CACHE_REDIS_ENABLED: "false"
       CACHE_LOCAL_ENABLED: "true"
       WEBHOOK_GLOBAL_ENABLED: "true"
       WEBHOOK_GLOBAL_URL: "http://backend:8000/whatsapp/webhook?token=${WEBHOOK_TOKEN}"
+      # Sem isto a Evolution não avisa quando o devedor responde.
+      WEBHOOK_EVENTS_MESSAGES_UPSERT: "true"
     volumes:
       - evolution-data:/evolution/instances
+    depends_on:
+      db:
+        condition: service_healthy
     # Sem "ports": a Evolution API fica acessível apenas internamente.
 
 volumes:

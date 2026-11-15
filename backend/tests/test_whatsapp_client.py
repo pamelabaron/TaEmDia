@@ -1,4 +1,6 @@
 """Testes da camada de abstração do WhatsApp (simulador e Evolution API)."""
+import uuid
+
 import httpx
 
 from app.modules.whatsapp.client import (
@@ -83,14 +85,14 @@ class TestSelecaoDaImplementacao:
         from app.core.config import settings
 
         monkeypatch.setattr(settings, "EVOLUTION_API_KEY", "")
-        assert isinstance(get_whatsapp_client(), SimuladorWhatsAppClient)
+        assert isinstance(get_whatsapp_client(uuid.uuid4()), SimuladorWhatsAppClient)
 
     def test_com_chave_usa_a_evolution(self, monkeypatch):
         from app.core.config import settings
 
         monkeypatch.setattr(settings, "EVOLUTION_API_URL", "http://evolution:8080")
         monkeypatch.setattr(settings, "EVOLUTION_API_KEY", "chave")
-        assert isinstance(get_whatsapp_client(), EvolutionWhatsAppClient)
+        assert isinstance(get_whatsapp_client(uuid.uuid4()), EvolutionWhatsAppClient)
 
 
 class TestEvolutionEnvio:

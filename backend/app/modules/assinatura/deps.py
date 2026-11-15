@@ -4,7 +4,7 @@ Estas duas dependências são o ponto único onde o acesso pago é decidido. A
 verificação acontece **no servidor**, a partir do token assinado: esconder um
 botão no navegador é conforto visual, não segurança.
 
-Ver docs/superpowers/specs/2026-09-13-assinatura-design.md, seções 2 e 3.
+Ver docs/especificacoes/assinatura.md, seções 2 e 3.
 """
 import uuid
 

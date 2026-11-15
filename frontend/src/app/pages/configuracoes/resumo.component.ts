@@ -20,6 +20,8 @@ import { bloqueadoPorAssinatura } from '../../core/erros';
 import { EsqueletoComponent } from '../../core/esqueleto.component';
 import { EstadoErroComponent } from '../../core/estado-erro.component';
 import { EstadoVazioComponent } from '../../core/estado-vazio.component';
+import { aplicarMascara, mascararTelefone } from '../../core/mascaras';
+import { formatarDinheiro } from '../../core/dinheiro';
 
 // Horários possíveis para o resumo (fim do dia, conforme o RFC).
 const HORARIOS = ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00'];
@@ -37,7 +39,7 @@ const HORARIOS = ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00',
   template: `
     <div class="pagina-config">
       <h2>Resumo diário</h2>
-      <p class="ajuda">Um retrato do dia: cobranças enviadas, pagamentos e respostas.</p>
+      <p class="ajuda">O que aconteceu no dia: o que foi cobrado, quem pagou e quem respondeu.</p>
 
       @if (erro()) {
         <app-estado-erro
@@ -103,8 +105,9 @@ const HORARIOS = ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00',
                 <mat-form-field appearance="outline" class="campo-email">
                   <mat-label>Número com DDD</mat-label>
                   <input matInput [(ngModel)]="c.whatsapp_resumo" name="whatsappResumo"
+                         (input)="aoDigitarWhatsapp($event)"
                          inputmode="tel" maxlength="20"
-                         placeholder="47999990000" />
+                         placeholder="(47) 99999-0000" />
                 </mat-form-field>
               </div>
             }
@@ -131,7 +134,7 @@ const HORARIOS = ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00',
             }
           </mat-card>
 
-          <div class="acoes">
+          <div class="acoes-form solta">
             <button mat-button [disabled]="salvando() || !mudou()" (click)="cancelar()">
               Cancelar
             </button>
@@ -303,10 +306,19 @@ export class ConfigResumoComponent implements OnInit {
   }
 
   private guardar(c: Configuracao): void {
-    this.original = { ...c };
-    this.config = { ...c };
+    // O servidor guarda "5547999990000"; a tela mostra "(47) 99999-0000".
+    // Original e cópia no mesmo formato, senão abrir a tela já contaria
+    // como mudança.
+    const tela = { ...c, whatsapp_resumo: c.whatsapp_resumo ? mascararTelefone(c.whatsapp_resumo) : c.whatsapp_resumo };
+    this.original = { ...tela };
+    this.config = { ...tela };
     this.horario = (c.horario_resumo ?? '20:00:00').slice(0, 5);
     this.horarioOriginal = this.horario;
+  }
+
+  /** Formata o número enquanto a pessoa digita: "(47) 99999-0000". */
+  aoDigitarWhatsapp(evento: Event): void {
+    if (this.config) this.config.whatsapp_resumo = aplicarMascara(evento, mascararTelefone);
   }
 
   querEmail(): boolean {
@@ -344,7 +356,7 @@ export class ConfigResumoComponent implements OnInit {
       next: (r) => { this.resumo.set(r); this.carregandoResumo.set(false); },
       error: () => {
         this.carregandoResumo.set(false);
-        this.aviso.open('Não foi possível carregar o resumo desse dia.', 'OK',
+        this.aviso.open('Não deu para carregar o resumo desse dia.', 'OK',
                         { duration: 4000 });
       },
     });
@@ -365,7 +377,7 @@ export class ConfigResumoComponent implements OnInit {
       },
       error: () => {
         this.exportando.set(false);
-        this.aviso.open('Não foi possível gerar o PDF.', 'OK', { duration: 4000 });
+        this.aviso.open('Não deu para gerar o PDF.', 'OK', { duration: 4000 });
       },
     });
   }
@@ -384,7 +396,9 @@ export class ConfigResumoComponent implements OnInit {
       horario_resumo: `${this.horario}:00`,
       canal_resumo: this.config.canal_resumo,
       email_resumo: this.config.email_resumo || undefined,
-      whatsapp_resumo: this.config.whatsapp_resumo || undefined,
+      // Campo apagado vai como null, para o servidor limpar. "undefined" some
+      // do pedido e o número antigo continuava recebendo o resumo.
+      whatsapp_resumo: this.config.whatsapp_resumo || null,
     }).subscribe({
       next: (salvo) => {
         this.salvando.set(false);
@@ -394,7 +408,7 @@ export class ConfigResumoComponent implements OnInit {
       error: (erro) => {
         this.salvando.set(false);
         if (bloqueadoPorAssinatura(erro)) return;
-        this.aviso.open('Erro ao salvar. Confira os valores e tente de novo.', 'OK',
+        this.aviso.open('Não deu para salvar. Confira os valores e tente de novo.', 'OK',
                         { duration: 4000 });
       },
     });
@@ -402,7 +416,7 @@ export class ConfigResumoComponent implements OnInit {
 
   chaves(r: ResumoDoDia): string[] { return Object.keys(r.rotulos); }
 
-  dinheiro(v: number): string { return 'R$ ' + v.toFixed(2).replace('.', ','); }
+  readonly dinheiro = formatarDinheiro;
 
   rotuloDia(iso: string): string {
     const hoje = this.dias()[0];

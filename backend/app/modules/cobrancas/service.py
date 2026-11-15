@@ -22,12 +22,19 @@ from app.modules.cobrancas.repository import (
 from app.modules.templates.repository import TemplateRepository
 from app.modules.templates.service import TemplateService, renderizar
 from app.modules.vendas.models import Parcela
-from app.modules.whatsapp.client import WhatsAppClient
+from app.modules.whatsapp.client import FALHA_DE_CONEXAO, WhatsAppClient
 from app.core.relogio import agora_utc
 
 
 class ParcelaNaoEncontradaError(Exception):
     pass
+
+
+class CobrancaIndevidaError(Exception):
+    """A parcela não deve mais nada: já foi paga, ou a venda foi cancelada."""
+
+    def __init__(self, mensagem: str):
+        self.mensagem = mensagem
 
 
 class LimiteDiarioAtingidoError(Exception):
@@ -54,7 +61,10 @@ class CobrancaService:
     ) -> str:
         self.templates.listar(vendedor_id)  # garante os templates padrão criados
         template = self.template_repo.buscar_por_tipo(vendedor_id, tipo)
-        corpo = template.corpo if template else "Olá {nome_cliente}, sua parcela de {valor_parcela} venceu em {data_vencimento}."
+        corpo = template.corpo if template else (
+            "Oi, {nome_cliente}! A parcela de {valor_parcela}, que venceu dia "
+            "{data_vencimento}, ficou em aberto."
+        )
         contexto = montar_contexto(cliente.nome, parcela.valor, parcela.data_vencimento, hoje)
         return acrescentar_opcoes(renderizar(corpo, contexto), cliente.interacao_habilitada)
 
@@ -89,7 +99,14 @@ class CobrancaService:
         encontrado = self.parcela_repo.por_id(vendedor_id, parcela_id)
         if encontrado is None:
             raise ParcelaNaoEncontradaError()
-        parcela, _venda, cliente = encontrado
+        parcela, venda, cliente = encontrado
+        # A tela esconde o botão nestes casos, mas quem decide é o servidor:
+        # cobrar o que não é devido é o constrangimento que o sistema existe
+        # para evitar.
+        if parcela.data_pagamento is not None:
+            raise CobrancaIndevidaError("Esta parcela já está paga.")
+        if venda.status != "ativa":
+            raise CobrancaIndevidaError("Esta venda foi cancelada.")
         hoje = hoje_brasilia(agora_brasilia())
         tipo = escolher_tipo(parcela.data_vencimento, hoje, dias_antecedencia=999) or "atraso"
         texto = self._texto_da_cobranca(vendedor_id, cliente, parcela, tipo, hoje)
@@ -116,12 +133,15 @@ class CobrancaService:
         # fila. A varredura roda de hora em hora e, sem isto, repetia a mesma
         # cobrança até o limite de 3 por dia.
         ja_cobradas = self.log_repo.parcelas_cobradas_no_dia(vendedor_id, hoje)
+        # A chave "Ativo" de cada mensagem: tipo desligado não é enviado. Ela
+        # era gravada pela tela e ninguém lia aqui.
+        desligados = {t.tipo for t in self.templates.listar(vendedor_id) if not t.ativo}
 
         for parcela, _venda, cliente in self.parcela_repo.elegiveis(vendedor_id, hoje, limite_data):
             if parcela.id in ja_cobradas:
                 continue
             tipo = escolher_tipo(parcela.data_vencimento, hoje, dias_antecedencia)
-            if tipo is None:
+            if tipo is None or tipo in desligados:
                 continue
 
             if cliente.id not in contagem_cache:
@@ -134,6 +154,12 @@ class CobrancaService:
             if log.status == "enviado":
                 contagem_cache[cliente.id] += 1
             enviados.append(log)
+            # WhatsApp fora do ar: para por aqui. Cada tentativa espera até 20
+            # segundos, e insistir em todas as parcelas seguraria o agendador,
+            # que é um só para todos os vendedores. A próxima rodada tenta de
+            # novo. Número recusado (erro de um cliente só) não entra aqui.
+            if log.status == "pendente" and (log.detalhe or "").startswith(FALHA_DE_CONEXAO):
+                break
 
         return enviados
 

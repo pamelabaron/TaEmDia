@@ -139,7 +139,7 @@ def _preparar_resumo(db, vendedor, monkeypatch, horario: time):
     db.commit()
 
     simulador = SimuladorWhatsAppClient()
-    monkeypatch.setattr(agendador, "get_whatsapp_client", lambda: simulador)
+    monkeypatch.setattr(agendador, "get_whatsapp_client", lambda vid: simulador)
     monkeypatch.setattr(agendador, "SessionLocal", lambda: _SessaoQueNaoFecha(db))
     # O conteúdo do resumo não importa aqui, só quantas vezes ele sai.
     monkeypatch.setattr(AgenteService, "montar_resumo", lambda self, vid, dia: "Resumo do dia")

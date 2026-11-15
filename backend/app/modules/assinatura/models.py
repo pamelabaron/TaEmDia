@@ -1,4 +1,4 @@
-"""Tabelas da assinatura. Ver docs/superpowers/specs/2026-09-13-assinatura-design.md.
+"""Tabelas da assinatura. Ver docs/especificacoes/assinatura.md.
 
 Observe que **não existe coluna de status**: a situação é derivada das datas
 por `regras.situacao()`. Ver docs/modelo-de-dados.md.

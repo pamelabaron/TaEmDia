@@ -15,8 +15,9 @@ import { EsqueletoComponent } from '../../core/esqueleto.component';
 import { EstadoErroComponent } from '../../core/estado-erro.component';
 import { EstadoVazioComponent } from '../../core/estado-vazio.component';
 import {
-  CODIGO_PAIS_PADRAO, conferirCpf, conferirTelefone, formatarTelefone,
+  CODIGO_PAIS_PADRAO, conferirCpf, conferirTelefone, formatarTelefone, soDigitos,
 } from '../../core/regras-cliente';
+import { aplicarMascara, mascararCpf, mascararTelefone } from '../../core/mascaras';
 
 @Component({
   selector: 'app-clientes',
@@ -58,6 +59,7 @@ import {
               <mat-form-field appearance="outline" class="campo-numero">
                 <mat-label>WhatsApp com DDD</mat-label>
                 <input matInput [(ngModel)]="novo.whatsapp_numero" name="whatsapp"
+                       (input)="aoDigitarTelefone($event)"
                        inputmode="tel" maxlength="16" placeholder="(47) 99999-0000" />
                 @if (erroTelefone(); as erro) {
                   <mat-error>{{ erro }}</mat-error>
@@ -69,6 +71,7 @@ import {
             <mat-form-field appearance="outline" class="campo">
               <mat-label>CPF (opcional)</mat-label>
               <input matInput [(ngModel)]="novo.cpf" name="cpf"
+                     (input)="aoDigitarCpf($event)"
                      inputmode="numeric" maxlength="14" placeholder="000.000.000-00" />
               @if (erroCpf(); as erro) {
                 <mat-error>{{ erro }}</mat-error>
@@ -78,9 +81,14 @@ import {
               <mat-label>Endereço (opcional)</mat-label>
               <input matInput [(ngModel)]="novo.endereco" name="endereco" maxlength="200" />
             </mat-form-field>
-            <button mat-raised-button color="primary" [disabled]="salvando()" (click)="salvar()">
-              Salvar cliente
-            </button>
+            <div class="acoes-form">
+              <button mat-stroked-button [disabled]="salvando()" (click)="cancelarCadastro()">
+                Cancelar
+              </button>
+              <button mat-raised-button color="primary" [disabled]="salvando()" (click)="salvar()">
+                <mat-icon>save</mat-icon> Salvar cliente
+              </button>
+            </div>
           </mat-card-content>
         </mat-card>
       }
@@ -157,7 +165,11 @@ export class ClientesComponent implements OnInit {
   readonly mostrarForm = signal<boolean>(false);
   /** Houve falha ao carregar? Guardado para a tela mostrar, não para sumir. */
   readonly erro = signal<boolean>(false);
-  termo = '';
+  /** O texto da busca mora num signal: a lista filtrada só recalcula quando
+   *  um signal muda. Como campo comum, digitar não filtrava nada. */
+  private readonly termoDaBusca = signal<string>('');
+  get termo(): string { return this.termoDaBusca(); }
+  set termo(texto: string) { this.termoDaBusca.set(texto); }
   novo = {
     nome: '',
     codigo_pais: CODIGO_PAIS_PADRAO,
@@ -168,13 +180,15 @@ export class ClientesComponent implements OnInit {
 
   // Lista filtrada em tempo real por nome ou WhatsApp.
   readonly filtrados = computed(() => {
-    const t = this.termo.trim().toLowerCase();
+    const t = this.termoDaBusca().trim().toLowerCase();
     if (!t) return this.clientes();
+    // Telefone se compara só pelos dígitos: "(11) 98888", "11 98888-7777" e
+    // "1198888" procuram o mesmo número.
+    const digitos = soDigitos(t);
     return this.clientes().filter(
       (c) =>
         c.nome.toLowerCase().includes(t)
-        || c.whatsapp_numero.includes(t)
-        || c.whatsapp_formatado.includes(t),
+        || (digitos.length > 0 && c.whatsapp_numero.includes(digitos)),
     );
   });
 
@@ -219,9 +233,31 @@ export class ClientesComponent implements OnInit {
 
   /** Mostra como o número vai ficar guardado, enquanto a pessoa digita. */
   previaDoTelefone(): string {
-    if (!this.novo.whatsapp_numero.trim()) return 'Exemplo: 47 99999-0000';
+    if (!this.novo.whatsapp_numero.trim()) return 'Exemplo: (47) 99999-0000';
     const r = conferirTelefone(this.novo.whatsapp_numero, this.novo.codigo_pais);
     return r.ok ? `Será salvo como ${formatarTelefone(r.valor)}` : '';
+  }
+
+  /** Formata o telefone enquanto a pessoa digita: "(47) 99999-0000".
+   *  Só para número do Brasil: o formato de outro país é outro. */
+  aoDigitarTelefone(evento: Event): void {
+    const brasil = (this.novo.codigo_pais.trim() || CODIGO_PAIS_PADRAO) === CODIGO_PAIS_PADRAO;
+    this.novo.whatsapp_numero = aplicarMascara(evento, brasil ? mascararTelefone : (t) => t);
+  }
+
+  /** Formata o CPF enquanto a pessoa digita: "529.982.247-25". */
+  aoDigitarCpf(evento: Event): void {
+    this.novo.cpf = aplicarMascara(evento, mascararCpf);
+  }
+
+  /** Desiste do cadastro: limpa o que foi digitado e fecha o formulário. */
+  cancelarCadastro(): void {
+    this.novo = this.cadastroVazio();
+    this.mostrarForm.set(false);
+  }
+
+  private cadastroVazio() {
+    return { nome: '', codigo_pais: CODIGO_PAIS_PADRAO, whatsapp_numero: '', cpf: '', endereco: '' };
   }
 
   erroCpf(): string {
@@ -259,10 +295,7 @@ export class ClientesComponent implements OnInit {
     }).subscribe({
       next: () => {
         this.snack.open('Cliente cadastrado', 'OK', { duration: 3000 });
-        this.novo = {
-          nome: '', codigo_pais: CODIGO_PAIS_PADRAO,
-          whatsapp_numero: '', cpf: '', endereco: '',
-        };
+        this.novo = this.cadastroVazio();
         this.mostrarForm.set(false);
         this.salvando.set(false);
         this.carregar();

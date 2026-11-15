@@ -235,8 +235,8 @@ table td, table th, .valor-atraso, .percentual, input[type="number"] {
 // ============================================================================
 // Superfícies: degradês sutis e textura.
 //
-// Degradê linear de 45° em bloco chapado é a assinatura visual mais óbvia de
-// interface gerada por IA. Aqui usamos degradês RADIAIS em camadas, com pouca
+// Degradê linear de 45° em bloco chapado é a marca mais óbvia de site feito a
+// partir de modelo pronto. Aqui usamos degradês RADIAIS em camadas, com pouca
 // diferença entre as paradas, mais um grão fino por cima. Que é o que quebra a
 // sensação de "vetor plano".
 // ============================================================================
@@ -464,7 +464,9 @@ body {
 // Efeitos de passar o mouse só existem onde há mouse de verdade: em telas de
 // toque o `:hover` "gruda" depois do toque e confunde.
 @media (hover: hover) and (pointer: fine) {
-  .clicavel:hover { background: var(--verde-50); }
+  // Um degrau acima do card, não o tom 50 da paleta: no escuro ele é quase
+  // branco e apagava o nome do cliente, que também é claro.
+  .clicavel:hover { background: var(--superficie-2); }
   .cliente:hover { text-decoration: underline; }
 }
 
@@ -569,6 +571,7 @@ body {
     display: flex; align-items: center; gap: 6px;
     font-size: 0.8rem; color: var(--texto-suave); margin: 12px 0 0;
   }
+  // Ação única que não é formulário (o Desconectar do WhatsApp).
   .acoes { display: flex; justify-content: flex-end; }
 
   // Em tela estreita o controle desce para baixo do texto, senão os dois
@@ -645,4 +648,41 @@ input:-webkit-autofill:focus {
   &.atraso, &.regular, &.alerta { background: var(--alerta); color: var(--fundo-900); }
   &.inadimplente, &.perigo { background: var(--perigo); color: var(--fundo-900); }
   &.pendente, &.neutro, &.sem_historico { background: var(--neutro); color: var(--fundo-900); }
+}
+
+// ============================================================================
+// Ações de formulário: Cancelar e Salvar, juntos e no centro.
+//
+// Pedido da autora em 2026-11-11. Todo formulário que grava tem as duas
+// saídas: quem começou a preencher e desistiu não pode ter só o "Salvar".
+// A linha fina e o respiro separam as ações dos campos; antes o botão ficava
+// colado no último campo.
+// ============================================================================
+.acoes-form {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--borda);
+
+  // Os dois com a mesma largura mínima: lado a lado, nenhum parece secundário
+  // por ser menor. A hierarquia fica na cor, não no tamanho.
+  .mat-mdc-button-base { min-width: 140px; }
+
+  // Este bloco cuida do próprio espaço entre botões; a regra genérica de
+  // botão seguido de botão somaria margem ao gap.
+  .mat-mdc-button-base + .mat-mdc-button-base { margin-left: 0 !important; }
+}
+
+// Fora de card (telas de configuração) não há o que separar com linha.
+// Fica entre dois cards (no Resumo diário, antes de "O que aconteceu"), então
+// também precisa de respiro embaixo.
+.acoes-form.solta { border-top: none; padding-top: 0; margin-bottom: 32px; }
+
+// Em tela estreita os dois dividem a largura, Salvar por baixo do polegar.
+@media (max-width: 600px) {
+  .acoes-form .mat-mdc-button-base { flex: 1 1 0; min-width: 0; }
 }
