@@ -29,7 +29,7 @@ Uma decisão sem o preço anotado é propaganda. Por isso todas têm a linha
 | 18 | [Nenhum SSH](#18-nenhum-ssh) | Deploy |
 | 19 | [SonarQube Cloud, e não instalado](#19-sonarqube-cloud-e-não-instalado) | Qualidade |
 | 20 | [Testes que leem configuração](#20-testes-que-leem-configuração) | Qualidade |
-| 21 | [Monitor pelo próprio GitHub](#21-monitor-pelo-próprio-github) | Infraestrutura |
+| 21 | [Monitor do site na AWS](#21-monitor-do-site-na-aws) | Infraestrutura |
 | 22 | [Cor só por token, contraste medido](#22-cor-só-por-token-contraste-medido) | Interface |
 
 ---
@@ -312,18 +312,31 @@ no container.
 
 **Onde.** `backend/tests/test_guardas_ativas.py` e os demais `test_*` de guarda.
 
-## 21. Monitor pelo próprio GitHub
+## 21. Monitor do site na AWS
 
-**Decisão.** Um fluxo agendado consulta o site a cada 30 minutos e falha, com
-aviso por e-mail, se a API, o banco ou a página não responderem. O `/health`
-passou a perguntar ao banco.
+**Contexto.** O primeiro monitor era um fluxo agendado do GitHub, a cada 30
+minutos. Uma queda logo depois de uma consulta levava meia hora para ser
+notada, e o fluxo parava calado depois de 60 dias sem atividade no
+repositório. O orientador pediu para levar o monitor para a AWS.
 
-**Descartado.** Prometheus com Grafana, do RFC: não cabem na máquina. E serviço
-externo de monitoramento, que exigiria conta nova.
+**Decisão.** Um modelo do CloudFormation cria uma Lambda que consulta a API e
+a página a cada minuto, e três alarmes do CloudWatch que avisam por e-mail:
+site fora do ar (2 minutos seguidos), monitor parado (10 minutos sem rodar) e
+servidor travado (status check da EC2). O código da Lambda fica dentro do
+modelo, para a criação ser o envio de um arquivo só, e os testes o executam
+de lá. O `/health` pergunta ao banco.
 
-**O preço.** Não mede lentidão nem olha dentro do servidor.
+**Descartado.** Health check do Route 53: sem código, mas pago à parte e com o
+alarme obrigatoriamente em outra região. CloudWatch Synthetics: cobra por
+execução e passaria de 10 dólares por mês. Prometheus com Grafana, do RFC: não
+cabem na máquina de 909 MB.
 
-**Onde.** `.github/workflows/monitor.yml`, `docs/monitoramento.md`.
+**O preço.** Criar e atualizar a pilha é um passo manual no console da AWS,
+fora do deploy automático. E o monitor não olha memória nem disco do servidor;
+a lentidão e a memória da API aparecem no painel de monitoramento.
+
+**Onde.** `infra/monitor-aws.yaml`, `docs/monitoramento.md`,
+`docs/especificacoes/monitor-aws.md`.
 
 ## 22. Cor só por token, contraste medido
 

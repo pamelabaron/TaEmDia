@@ -77,10 +77,10 @@ app.add_middleware(
 def health_check(db: Session = Depends(get_db)):
     """Verifica se a API está no ar **e** se o banco responde.
 
-    É o endereço que o monitor (.github/workflows/monitor.yml) consulta. Antes
-    ele respondia "ok" sem olhar o banco: com o PostgreSQL parado, a API
-    continuava jurando que estava tudo bem, e o monitor ficaria verde com o
-    sistema quebrado.
+    É o endereço que o monitor da AWS (infra/monitor-aws.yaml) consulta a cada
+    minuto. Antes ele respondia "ok" sem olhar o banco: com o PostgreSQL
+    parado, a API continuava jurando que estava tudo bem, e o monitor ficaria
+    tranquilo com o sistema quebrado.
 
     Fala com o banco direto, sem repository, de propósito: não lê dado de
     ninguém, só pergunta se a conexão existe. Por isso também não exige login.

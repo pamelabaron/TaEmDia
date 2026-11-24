@@ -3,64 +3,121 @@
 Alguém precisa ficar sabendo quando o site cai, e não deve ser a vendedora,
 de manhã, pelo cliente que não recebeu a cobrança.
 
-## Como funciona
+São duas peças. O **monitor do site**, na AWS, responde "o site está no ar?".
+O **painel de monitoramento**, dentro do sistema, responde o resto: quem
+acessou, o que quebrou e quanto demorou.
 
-Um fluxo agendado do GitHub, `.github/workflows/monitor.yml`, consulta o
-site a cada 30 minutos:
+## Monitor do site (AWS)
+
+A cada 1 minuto, um código pequeno na AWS (uma Lambda, o "vigia") consulta o
+site:
 
 | Consulta | O que precisa voltar |
 |---|---|
 | `https://taemdia.duckdns.org/api/health` | resposta 200 **e** `"banco":"ok"` no corpo |
 | `https://taemdia.duckdns.org/` | resposta 200 |
 
-Se qualquer uma falhar, o fluxo fica vermelho e **o GitHub manda e-mail**
-para a dona do repositório. Não há conta nova em serviço nenhum, nem custo:
-o repositório é público.
+Se algo falhar, o vigia espera 5 segundos e tenta de novo. Só depois disso ele
+acusa. Três alarmes do CloudWatch mandam e-mail, e mandam outro quando a
+situação volta ao normal:
 
-Antes de acusar, cada consulta tenta três vezes, com 20 segundos entre uma e
-outra. Uma oscilação de rede de um segundo não vira alarme.
+| Alarme | Dispara quando |
+|---|---|
+| `taemdia-site-fora-do-ar` | o vigia acusa 2 minutos seguidos |
+| `taemdia-monitor-parado` | o vigia não roda nenhuma vez em 10 minutos |
+| `taemdia-servidor-travado` | a máquina falha no status check da AWS 2 minutos seguidos |
+
+Tudo nasce de um arquivo só, [infra/monitor-aws.yaml](../infra/monitor-aws.yaml),
+um modelo do CloudFormation. O código do vigia está dentro dele. Os detalhes e
+as decisões estão em
+[especificacoes/monitor-aws.md](especificacoes/monitor-aws.md).
+
+**Por que saiu do GitHub.** O monitor antigo era um fluxo agendado do GitHub
+que rodava a cada 30 minutos: uma queda logo depois de uma consulta levava meia
+hora para ser notada. A pedido do orientador, ele foi para a AWS, onde o
+sistema já está. (Os minutos do GitHub não pesavam: repositório público não
+gasta a cota das Actions.)
+
+**Custo.** Fica no nível gratuito da AWS: uns 43 mil execuções curtas por mês
+(o gratuito é 1 milhão), 3 alarmes (o gratuito é 10) e poucos e-mails (o
+gratuito é 1.000).
+
+## Como criar na AWS (uma vez só)
+
+Precisa ser feito por quem tem a conta da AWS. Leva uns 5 minutos. Os nomes
+dos botões podem variar um pouco conforme o idioma do console.
+
+1. **Pegue o ID da máquina.** No console da AWS, região **Ohio (us-east-2)**,
+   abra **EC2**, depois **Instâncias**. Copie o **ID da instância** do
+   TáEmDia (começa com `i-`).
+2. **Abra o CloudFormation** na mesma região e clique em **Criar pilha**,
+   depois **Com novos recursos (padrão)**.
+3. Escolha **Fazer upload de um arquivo de modelo**, envie o
+   `infra/monitor-aws.yaml` e clique em **Próximo**.
+4. **Nome da pilha:** `taemdia-monitor`. Nos parâmetros:
+   - **EmailDoAviso:** o e-mail que vai receber os avisos;
+   - **InstanciaDoServidor:** escolha a máquina do passo 1;
+   - **Endereco:** deixe como está.
+5. Clique em **Próximo** até a última tela. Marque a caixa que diz que o
+   CloudFormation pode criar recursos do IAM (é o papel do vigia, com a
+   permissão mínima) e clique em **Enviar**.
+6. Espere a situação da pilha virar **CREATE_COMPLETE** (1 a 2 minutos).
+7. **Confirme o e-mail.** Chega uma mensagem "AWS Notification - Subscription
+   Confirmation". Clique em **Confirm subscription**. Sem isso, nenhum aviso
+   chega.
+8. **Confira.** Em **Lambda**, abra `taemdia-vigia`, aba **Testar**, clique em
+   **Testar**: o resultado deve ser `"Site no ar."`. Em **CloudWatch**,
+   **Alarmes**, os três aparecem. Em até 10 minutos, todos ficam **OK**.
+
+Nos primeiros minutos pode chegar um aviso de "monitor parado" seguido de um
+de volta ao normal. É o alarme olhando antes da primeira execução do vigia.
+
+**Para mudar algo depois:** CloudFormation, pilha `taemdia-monitor`,
+**Atualizar**, **Substituir o modelo atual**, e envie o arquivo novo.
+
+**Para desligar tudo:** CloudFormation, pilha `taemdia-monitor`, **Excluir**.
+
+## Onde ver
+
+- **Situação agora:** CloudWatch, **Alarmes**.
+- **O que o vigia viu:** CloudWatch, **Grupos de logs**,
+  `/aws/lambda/taemdia-vigia`. Cada falha diz o que falhou ("A API respondeu
+  502.", "A API respondeu, mas o banco não."). Os registros somem depois de 14
+  dias.
 
 ## Por que o /health pergunta ao banco
 
 Antes, o `/health` respondia "ok" sem olhar nada além de si mesmo. Com o
 PostgreSQL parado, a API continuava viva e jurando que estava tudo bem, e o
-monitor ficaria verde com o sistema sem conseguir ler nem gravar coisa
+monitor ficaria tranquilo com o sistema sem conseguir ler nem gravar coisa
 nenhuma.
 
 Agora ele faz um `SELECT 1` e responde **503** quando o banco não responde.
 Está em `backend/app/main.py`.
 
-## Onde ver
+## O que o monitor do site não cobre
 
-- **Histórico:** aba **Actions** do repositório, fluxo **Monitor**. Cada
-  rodada mostra a resposta da API.
-- **Rodar agora:** mesmo lugar, botão **Run workflow**.
-- **O aviso por e-mail** segue a configuração de notificações da conta no
-  GitHub (Settings → Notifications → Actions). O padrão é avisar só quando
-  falha, que é o que se quer aqui.
+- **Memória e disco do servidor.** Exigiriam o agente do CloudWatch rodando
+  dentro de uma máquina de 909 MB, disputando memória com o sistema. O RFC
+  menciona Prometheus com Grafana, que também não cabem nela. A memória da
+  API aparece no painel, logo abaixo.
+- **A conexão com o WhatsApp.** Se ela cair, as mensagens vão para a fila de
+  reenvio (FE01) e saem quando ela volta, mas o monitor não avisa. A tela de
+  Cobranças mostra o que está "Na fila".
 
-## O que este monitor não cobre
-
-É monitoramento **básico**, e vale dizer o que fica de fora:
-
-- **Não mede lentidão.** Só sabe se respondeu, não se respondeu rápido.
-- **Não olha dentro do servidor.** Memória, disco e uso de processador não
-  aparecem aqui. Para isso existiria Prometheus com Grafana, que o RFC
-  menciona e que não cabe na máquina atual (909 MB de memória).
-- **Não confere o WhatsApp.** Se a conexão com o WhatsApp cair, as mensagens
-  vão para a fila de reenvio (FE01) e saem quando ela volta, mas o monitor
-  não avisa. A tela de Cobranças mostra o que está "Na fila".
-- **O GitHub pode atrasar** o agendamento alguns minutos em horário de pico.
-
-Ele também para sozinho se o repositório ficar 60 dias sem nenhuma
-atividade: é regra do GitHub para fluxos agendados em repositório público.
+A lentidão aparece no painel: tempo médio, as respostas acima de 2 segundos e
+os percentis de cada rota.
 
 ## Conferência
 
-`backend/tests/test_monitoramento.py` garante que o `/health` responde 503
-com o banco fora do ar, e que o fluxo continua agendado, vigiando os dois
-endereços, conferindo o banco no corpo da resposta, insistindo antes de
-acusar, e usando `curl -f` (sem ele, até um erro 502 passaria como sucesso).
+- `backend/tests/test_monitor_aws.py` lê o modelo e confere a agenda de 1
+  minuto, os três alarmes avisando o e-mail (inclusive na volta), a permissão
+  mínima e o prazo dos registros. Também tira o código do vigia de dentro do
+  modelo e o executa com um site de mentira: tudo no ar, API fora, API viva
+  com o banco parado, página fora e uma falha que se resolve na segunda
+  tentativa.
+- `backend/tests/test_monitoramento.py` garante que o `/health` responde 503
+  com o banco fora do ar.
 
 ## Painel de monitoramento (dentro do sistema)
 

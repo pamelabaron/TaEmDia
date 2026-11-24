@@ -36,6 +36,7 @@ GUARDAS = {
         ("ICONE", "frontend/src/icone.svg"),
         ("PAGINA", "frontend/src/index.html"),
     ],
+    "test_monitor_aws": [("MODELO", "infra/monitor-aws.yaml")],
     "test_documentos_legais": [
         ("ROTAS", "frontend/src/app/app.routes.ts"),
         ("ENTRADA", "a página de entrada"),

@@ -774,21 +774,24 @@ docker compose -f docker-compose.prod.yml logs backend --tail 100
 > nunca pode derrubar a aplicação**. Uma falha no envio de uma cobrança não pode
 > tirar o sistema inteiro do ar.
 
-**Se ele aprofundar:** "e monitoramento?" Abra `.github/workflows/monitor.yml`.
+**Se ele aprofundar:** "e monitoramento?" Abra `infra/monitor-aws.yaml`.
 
-> A cada 30 minutos o GitHub consulta o site sozinho: a API e a página. Se
-> falhar, o fluxo fica vermelho e eu recebo e-mail. Não precisei de conta em
-> serviço nenhum.
+> A cada minuto, uma Lambda na AWS consulta o site: a API e a página. Se
+> falhar 2 minutos seguidos, eu recebo e-mail, e recebo outro quando volta.
+> Também há alarme para o servidor travado e para o próprio monitor parado.
+> Antes ele rodava no GitHub a cada 30 minutos; levei para a AWS para saber de
+> uma queda em minutos, não em meia hora.
 >
 > O detalhe que eu mais gosto: o `/health` (`backend/app/main.py`) **pergunta
 > ao banco**. Antes ele respondia "ok" sem olhar nada. Com o PostgreSQL parado,
-> a API continuaria viva jurando que estava tudo bem, e o monitor ficaria verde
-> com o sistema quebrado. Agora ele responde 503, e o monitor confere que o
-> corpo diz `"banco":"ok"`, não só o código 200.
+> a API continuaria viva jurando que estava tudo bem, e o monitor ficaria
+> tranquilo com o sistema quebrado. Agora ele responde 503, e o vigia confere
+> que o corpo diz `"banco":"ok"`, não só o código 200.
 
-O que ele **não** faz, e você pode admitir: não mede lentidão e não olha
-memória e disco do servidor. Para isso existiria Prometheus com Grafana, que
-não cabem numa máquina de 909 MB. Está em `docs/monitoramento.md`.
+O que ele **não** faz, e você pode admitir: não olha memória e disco do
+servidor. Para isso existiria Prometheus com Grafana, que não cabem numa
+máquina de 909 MB. A lentidão e a memória da API aparecem no painel de
+monitoramento. Está em `docs/monitoramento.md`.
 
 ---
 
@@ -860,14 +863,14 @@ bem feita do projeto:
 docker compose exec backend pytest
 ```
 
-Leva cerca de 2 minutos. O resultado esperado: **686 passed** (e 3 pulados), cobertura
+Leva cerca de 2 minutos. O resultado esperado: **724 passed** (e 3 pulados), cobertura
 **95%**.
 
 ```bash
 docker compose --profile testes run --rm frontend-testes
 ```
 
-Resultado esperado: **258 de 258 SUCCESS**, Statements **75,3%**.
+Resultado esperado: **260 de 260 SUCCESS**, Statements **75,3%**.
 
 > As metas do playbook são 75% no backend e 25% no frontend. Estou em 95% e
 > 75%. E a meta não é promessa: no frontend ela está configurada em
@@ -1209,7 +1212,7 @@ Espere cerca de 50 segundos.
 docker compose exec backend pytest
 ```
 
-**Resultado esperado:** `686 passed`, e no fim a linha `TOTAL ... 95%`.
+**Resultado esperado:** `724 passed`, e no fim a linha `TOTAL ... 95%`.
 
 ```bash
 docker compose --profile testes run --rm frontend-testes
@@ -1496,7 +1499,7 @@ Marque cada um só depois de ter feito **de verdade**.
 - [ ] Consigo desenhar o diagrama da Parte 1 no papel, sem olhar
 - [ ] Sei dizer de cabeça o que faz cada uma das três camadas do backend
 - [ ] `docker compose up` roda na minha máquina e eu sei que leva 50 segundos
-- [ ] Rodei o Ensaio 1 e vi `686 passed` e `258 SUCCESS`
+- [ ] Rodei o Ensaio 1 e vi `724 passed` e `260 SUCCESS`
 - [ ] Fiz o Ensaio 2 sozinha, sem olhar o guia, e desfiz
 - [ ] Fiz o Ensaio 3 inteiro sozinha, inclusive a pegadinha do banco de testes
 - [ ] Sei explicar por que o status da parcela não é guardado

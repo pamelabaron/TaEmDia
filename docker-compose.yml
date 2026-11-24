@@ -34,6 +34,8 @@ services:
       # no GitHub, onde o repositório inteiro existe.
       - ./.github:/app/.github:ro
       - ./sonar-project.properties:/app/sonar-project.properties:ro
+      # O modelo do monitor da AWS. Os testes conferem o modelo e o código do vigia.
+      - ./infra:/app/infra:ro
       # A pasta inteira, numa montagem só: as varreduras leem as telas, os
       # estilos, o index.html e os arquivos do ícone. Três montagens separadas
       # deixavam de fora o que viesse depois, e o teste pulava em silêncio.

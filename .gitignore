@@ -48,6 +48,7 @@ backend/COMO-RODAR.md
 backend/docker-compose.prod.yml
 backend/.github/
 backend/sonar-project.properties
+backend/infra/
 
 # Estado das ferramentas de design
 .impeccable/

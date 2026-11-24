@@ -44,7 +44,7 @@ lembrete antes, um aviso no dia e a cobrança se atrasar. O cliente responde
 | Mensagens | Textos editáveis, com nome, valor e data preenchidos sozinhos |
 | Painel | Quanto falta receber, quanto entrou no mês e quem está atrasado |
 | Ranking | Quem paga em dia e quem costuma atrasar |
-| Resumo diário | O que aconteceu no dia, enviado para o WhatsApp da vendedora |
+| Resumo diário | O que aconteceu no dia, pelo WhatsApp, por e-mail (com PDF) ou pelos dois |
 | Assinatura | Sete dias de teste e renovação por Pix, com conferência do comprovante |
 | Monitoramento | Painel da administração: acessos, erros e tempo de resposta |
 
@@ -116,7 +116,7 @@ docker compose exec backend pytest
 docker compose --profile testes run --rm frontend-testes
 ```
 
-São 686 testes no backend, cobrindo 95% do código, e 258 no frontend, cobrindo
+São 727 testes no backend, cobrindo 95% do código, e 260 no frontend, cobrindo
 75%. As metas eram 75% e 25%. Como os testes são pensados está em
 [docs/testes.md](docs/testes.md).
 
@@ -137,7 +137,8 @@ São 686 testes no backend, cobrindo 95% do código, e 258 no frontend, cobrindo
 | [docs/google-oauth-setup.md](docs/google-oauth-setup.md) | Configurar o login com Google |
 
 As especificações das partes que não estavam no RFC (assinatura, WhatsApp por
-vendedor e painel de monitoramento) ficam em `docs/especificacoes/`.
+vendedor, painel de monitoramento e resumo por e-mail) ficam em
+`docs/especificacoes/`.
 
 ## O que conta como sucesso
 
@@ -155,4 +156,5 @@ São as metas definidas no RFC:
 - Cobrança por boleto ou Pix automático: o sistema lembra, não recebe.
 - Aplicativo para celular: é um site que funciona no celular.
 - Mais de uma pessoa na mesma conta.
-- Aviso por e-mail ou SMS.
+- Aviso por SMS. O e-mail existe só para o resumo diário da vendedora; as
+  cobranças aos clientes saem só pelo WhatsApp.
