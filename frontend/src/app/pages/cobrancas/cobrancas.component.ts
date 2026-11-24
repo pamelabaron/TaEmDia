@@ -18,8 +18,11 @@ const ROTULO_TIPO: Record<string, string> = {
   vencimento: 'Vence hoje',
   atraso: 'Atraso',
   manual: 'Manual',
-  resumo: 'Resumo diário',
+  resumo: 'Resumo no WhatsApp',
+  resumo_email: 'Resumo por e-mail',
 };
+
+const ICONE_TIPO: Record<string, string> = { resumo: 'summarize', resumo_email: 'mail' };
 
 /** Situação da mensagem. "descartada" é a que esperava na fila e deixou de
  *  fazer sentido (a parcela foi paga, a venda cancelada, o dia virou). Antes
@@ -69,7 +72,7 @@ const ROTULO_STATUS: Record<string, string> = {
           <mat-card class="item">
             <div class="topo">
               <span class="cliente" (click)="abrirPerfil(l)">
-                <mat-icon inline>{{ l.tipo === 'resumo' ? 'summarize' : 'person' }}</mat-icon>
+                <mat-icon inline>{{ icone(l.tipo) }}</mat-icon>
                 {{ l.cliente_nome }}
               </span>
               <span class="direita">
@@ -99,7 +102,7 @@ const ROTULO_STATUS: Record<string, string> = {
     .tipo-lembrete { background: var(--info-bg); color: var(--lilas-300); }
     .tipo-vencimento { background: var(--alerta-bg); color: var(--alerta); }
     .tipo-manual { background: rgba(201, 169, 255, 0.10); color: var(--lilas-300); }
-    .tipo-resumo { background: var(--sucesso-bg); color: var(--sucesso); }
+    .tipo-resumo, .tipo-resumo_email { background: var(--sucesso-bg); color: var(--sucesso); }
     .status { font-size: 0.75rem; color: var(--alerta); }
     .status-enviado { color: var(--sucesso); }
     /* Cinza neutro: não é erro a corrigir nem envio a esperar. */
@@ -147,6 +150,8 @@ export class CobrancasComponent implements OnInit {
   }
 
   rotulo(tipo: string): string { return ROTULO_TIPO[tipo] ?? tipo; }
+  /** Resumo vai para a vendedora; o resto, para um cliente. */
+  icone(tipo: string): string { return ICONE_TIPO[tipo] ?? 'person'; }
 
   rotuloStatus(status: string): string { return ROTULO_STATUS[status] ?? 'Na fila'; }
 

@@ -31,3 +31,19 @@ describe('CobrancasComponent: situação da mensagem', () => {
     expect(rotulo('qualquer-coisa')).toBe('Na fila');
   });
 });
+
+/** O resumo diário agora também sai por e-mail (docs/especificacoes/resumo-por-email.md). */
+describe('CobrancasComponent: resumo por e-mail no histórico', () => {
+  const c = CobrancasComponent.prototype;
+
+  it('tem rótulo próprio, e não o nome interno do tipo', () => {
+    expect(c.rotulo.call({}, 'resumo_email')).toBe('Resumo por e-mail');
+    expect(c.rotulo.call({}, 'resumo')).toBe('Resumo no WhatsApp');
+  });
+
+  it('os dois resumos usam o ícone de resumo, e não o de cliente', () => {
+    expect(c.icone.call({}, 'resumo_email')).toBe('mail');
+    expect(c.icone.call({}, 'resumo')).toBe('summarize');
+    expect(c.icone.call({}, 'atraso')).toBe('person');
+  });
+});

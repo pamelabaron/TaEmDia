@@ -116,7 +116,7 @@ const HORARIOS = ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00',
               <div class="linha">
                 <div class="texto">
                   <span class="rotulo">E-mail que recebe</span>
-                  <span class="descricao">Para onde o resumo deve ser enviado.</span>
+                  <span class="descricao">O resumo chega com o PDF do dia em anexo.</span>
                 </div>
                 <mat-form-field appearance="outline" class="campo-email">
                   <mat-label>E-mail</mat-label>

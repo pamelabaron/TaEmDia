@@ -7,6 +7,7 @@ from datetime import date, datetime, time
 from app.core.relogio import agora_utc
 from app.modules.clientes.regras import variantes_do_numero
 from app.modules.cobrancas.models import CobrancaLog, RespostaDevedor
+from app.modules.correio.client import Anexo, EmailClient, get_email_client
 from app.modules.cobrancas.regras import (
 
     formatar_dinheiro,
@@ -42,11 +43,15 @@ class AgenteService:
         resposta_repo: RespostaRepository,
         log_repo: CobrancaLogRepository,
         whatsapp: WhatsAppClient,
+        correio: EmailClient | None = None,
     ):
         self.parcela_repo = parcela_repo
         self.resposta_repo = resposta_repo
         self.log_repo = log_repo
         self.whatsapp = whatsapp
+        # O e-mail só é usado pelo resumo. Sem um cliente dado, vale o da
+        # configuração (Gmail do projeto ou simulador).
+        self.correio = correio if correio is not None else get_email_client()
 
     # ------------------------------------------------- respostas do devedor
     def processar_resposta(
@@ -99,11 +104,9 @@ class AgenteService:
         PDF partem daqui, então não há como um dizer um número e outro dizer
         outro.
         """
-        inicio, fim = datetime.combine(dia, time.min), datetime.combine(dia, time.max)
-        logs = [
-            log for log, _nome in self.log_repo.listar(vendedor_id, desde=dia)
-            if log.tipo != "resumo" and inicio <= log.criado_em <= fim
-        ]
+        # O dia é o de Brasília (contado em UTC, o que saía entre 21h e
+        # meia-noite entrava no resumo do dia seguinte), e sem teto de linhas.
+        logs = self.log_repo.cobrancas_do_dia(vendedor_id, dia)
         respostas = self.resposta_repo.do_dia(vendedor_id, dia)
         pagamentos = self.parcela_repo.pagas_no_dia(vendedor_id, dia)
         return consolidar(dia, logs, respostas, pagamentos)
@@ -153,6 +156,46 @@ class AgenteService:
                 cliente_id=None,  # o resumo vai para o vendedor, não para um cliente
                 parcela_id=None,
                 tipo="resumo",
+                conteudo=texto,
+                status="enviado" if resultado.sucesso else "pendente",
+                detalhe=resultado.detalhe or None,
+                enviado_em=agora_utc() if resultado.sucesso else None,
+            )
+        )
+
+    def enviar_resumo_por_email(
+        self, vendedor_id: uuid.UUID, email: str, dia: date, nome_vendedor: str
+    ) -> CobrancaLog | None:
+        """Envia o resumo do dia por e-mail, com o PDF do dia em anexo (UC10).
+
+        Mesmas regras do WhatsApp: dia parado não gera envio (RN-R02) e sai um
+        por dia. O controle de "um por dia" é por canal: no canal "ambos" o
+        e-mail não cala o WhatsApp, nem o contrário.
+        Ver docs/especificacoes/resumo-por-email.md.
+        """
+        from app.modules.relatorios.pdf import gerar_pdf, montar_html_resumo
+
+        if not email or self.log_repo.resumo_enviado_no_dia(vendedor_id, dia, tipo="resumo_email"):
+            return None
+        texto = self.montar_resumo(vendedor_id, dia)
+        if texto is None:
+            return None
+        # O negrito do WhatsApp é feito com asteriscos; no e-mail eles aparecem.
+        texto = texto.replace("*", "")
+        pdf = gerar_pdf(montar_html_resumo(self.dados_do_resumo(vendedor_id, dia),
+                                           ROTULO_OPCAO, nome_vendedor))
+        resultado = self.correio.enviar(
+            email,
+            f"Resumo do dia {dia.strftime('%d/%m/%Y')} no TáEmDia",
+            texto + "\n\nO resumo completo vai no PDF em anexo.\n",
+            anexos=[Anexo(nome=f"resumo-{dia.isoformat()}.pdf", conteudo=pdf)],
+        )
+        return self.log_repo.registrar(
+            CobrancaLog(
+                vendedor_id=vendedor_id,
+                cliente_id=None,
+                parcela_id=None,
+                tipo="resumo_email",
                 conteudo=texto,
                 status="enviado" if resultado.sucesso else "pendente",
                 detalhe=resultado.detalhe or None,

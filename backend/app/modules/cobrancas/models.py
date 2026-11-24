@@ -11,6 +11,11 @@ from app.db.session import Base
 from app.core.relogio import agora_utc
 
 
+#: Os tipos de registro que são resumo do dia, e não cobrança. Ficam fora do
+#: limite de 3 por dia, da fila de reenvio e dos números do resumo.
+TIPOS_DE_RESUMO = ("resumo", "resumo_email")
+
+
 class CobrancaLog(Base):
     """Registro de cada mensagem de cobrança enviada (ou tentada)."""
     __tablename__ = "cobranca_log"

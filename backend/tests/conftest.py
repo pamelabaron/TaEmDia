@@ -23,6 +23,9 @@ os.environ["MONITORAMENTO_ATIVO"] = "false"
 # chave real (modo real ligado), a suíte herdava a chave, e um teste que passa
 # pela API mandaria mensagem pelo número conectado. Sem a chave vale o simulador.
 os.environ["EVOLUTION_API_KEY"] = ""
+# Mesma coisa para o e-mail: sem a senha de app vale o simulador, e a suíte
+# não manda e-mail pela conta do projeto.
+os.environ["SMTP_SENHA"] = ""
 
 from app.db.base import Base  # noqa: E402  (import após ajustar a variável)
 from app.db.session import get_db  # noqa: E402

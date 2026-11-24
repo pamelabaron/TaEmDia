@@ -108,7 +108,7 @@ import { RouterLink } from '@angular/router';
       <section>
         <h2>Quem mais tem acesso</h2>
         <p>
-          Três serviços participam do funcionamento, cada um com uma parte:
+          Quatro serviços participam do funcionamento, cada um com uma parte:
         </p>
         <ul>
           <li><strong>Google</strong>, que faz a entrada no sistema. Recebe
@@ -118,6 +118,9 @@ import { RouterLink } from '@angular/router';
           <li><strong>WhatsApp</strong>, por onde as mensagens de cobrança são
               enviadas. Recebe o número do destinatário e o texto da
               mensagem</li>
+          <li><strong>Gmail</strong>, por onde sai o resumo diário de quem
+              escolheu recebê-lo por e-mail. Recebe o endereço, o texto e o
+              PDF do resumo</li>
         </ul>
         <p>
           Cada conta enxerga apenas os próprios clientes. Um vendedor nunca vê

@@ -26,6 +26,7 @@ from app.modules.templates.repository import TemplateRepository
 from app.modules.vendedores.models import Vendedor
 from app.modules.monitoramento.repository import MonitoramentoRepository
 from app.modules.monitoramento.service import MonitoramentoService
+from app.modules.correio.client import get_email_client
 from app.modules.whatsapp.client import get_whatsapp_client
 
 logger = logging.getLogger(__name__)
@@ -78,23 +79,28 @@ def job_resumo_diario() -> None:
             config = config_service.obter(vendedor.id)
             if not config.resumo_ativo:
                 continue
-            # O resumo pode ir para outro número (RN-R03).
-            numero = numero_do_resumo(config.whatsapp_resumo, vendedor.whatsapp_numero)
-            if not numero:
-                continue
             # Envia quando a hora e o minuto configurados chegam (job roda a cada 15 min).
             if config.horario_resumo.hour != agora.hour:
                 continue
             if abs(config.horario_resumo.minute - agora.minute) > 7:
                 continue
-            # O resumo sai do WhatsApp do próprio vendedor.
+            # O resumo sai do WhatsApp do próprio vendedor, e o e-mail pela
+            # conta do projeto.
             agente = AgenteService(
                 CobrancaParcelaRepository(db), RespostaRepository(db),
                 CobrancaLogRepository(db), get_whatsapp_client(vendedor.id),
+                correio=get_email_client(),
             )
-            enviado = agente.enviar_resumo(vendedor.id, numero, agora.date())
-            if enviado:
-                logger.info("Resumo diário enviado para %s", vendedor.google_email)
+            canal = config.canal_resumo or "whatsapp"
+            if canal in ("whatsapp", "ambos"):
+                # O resumo pode ir para outro número (RN-R03).
+                numero = numero_do_resumo(config.whatsapp_resumo, vendedor.whatsapp_numero)
+                if numero and agente.enviar_resumo(vendedor.id, numero, agora.date()):
+                    logger.info("Resumo diário enviado por WhatsApp para %s", vendedor.google_email)
+            if canal in ("email", "ambos") and config.email_resumo:
+                if agente.enviar_resumo_por_email(vendedor.id, config.email_resumo,
+                                                  agora.date(), vendedor.nome):
+                    logger.info("Resumo diário enviado por e-mail para %s", vendedor.google_email)
     except Exception:
         logger.exception("Falha no envio do resumo diário")
     finally:

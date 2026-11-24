@@ -41,6 +41,15 @@ class Settings(BaseSettings):
     # Segredo que autentica as chamadas ao webhook do WhatsApp.
     WEBHOOK_TOKEN: str = ""
 
+    # E-mail do resumo diário (Gmail do projeto). Sem a senha de app, o sistema
+    # usa o simulador: registra o e-mail e não envia.
+    # Ver docs/especificacoes/resumo-por-email.md.
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORTA: int = 587
+    SMTP_USUARIO: str = ""
+    SMTP_SENHA: str = ""
+    EMAIL_REMETENTE: str = ""
+
     # Agendador de tarefas em segundo plano
     AGENDADOR_ATIVO: bool = True
     # Grava as requisições para o painel de monitoramento da administração.

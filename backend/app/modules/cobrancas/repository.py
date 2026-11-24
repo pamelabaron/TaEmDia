@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.modules.clientes.models import Cliente
-from app.modules.cobrancas.models import CobrancaLog, RespostaDevedor
+from app.modules.cobrancas.models import TIPOS_DE_RESUMO, CobrancaLog, RespostaDevedor
 from app.modules.cobrancas.regras import janela_utc_do_dia
 from app.modules.vendas.models import Parcela, Venda
 
@@ -34,7 +34,7 @@ class CobrancaLogRepository:
                 CobrancaLog.vendedor_id == vendedor_id,
                 CobrancaLog.cliente_id == cliente_id,
                 CobrancaLog.status == "enviado",
-                CobrancaLog.tipo != "resumo",
+                CobrancaLog.tipo.notin_(TIPOS_DE_RESUMO),
                 CobrancaLog.criado_em >= inicio,
                 CobrancaLog.criado_em < fim,
             )
@@ -56,18 +56,36 @@ class CobrancaLogRepository:
             stmt = stmt.where(CobrancaLog.criado_em >= datetime.combine(desde, time.min))
         return [(linha[0], linha[1] or "Você") for linha in self.db.execute(stmt)]
 
-    def resumo_enviado_no_dia(self, vendedor_id: uuid.UUID, dia: date) -> bool:
+    def cobrancas_do_dia(self, vendedor_id: uuid.UUID, dia: date) -> list[CobrancaLog]:
+        """As cobranças registradas no dia de Brasília, sem os resumos (UC10).
+
+        Consulta própria, e não a lista da tela: aquela traz no máximo 200
+        registros, e um dia movimentado teria o resumo contado pela metade.
+        """
+        inicio, fim = janela_utc_do_dia(dia)
+        stmt = select(CobrancaLog).where(
+            CobrancaLog.vendedor_id == vendedor_id,
+            CobrancaLog.tipo.notin_(TIPOS_DE_RESUMO),
+            CobrancaLog.criado_em >= inicio,
+            CobrancaLog.criado_em < fim,
+        )
+        return list(self.db.scalars(stmt))
+
+    def resumo_enviado_no_dia(self, vendedor_id: uuid.UUID, dia: date, tipo: str = "resumo") -> bool:
         """Já saiu um resumo para este vendedor neste dia de Brasília?
 
         É o registro do envio que garante "um resumo por dia", e não o relógio:
         uma rodada atrasada do agendador e a rodada seguinte podem cair as duas
         na janela do horário configurado (apontamento da revisão da N1).
         Conta só o enviado: o que falhou pode sair na rodada seguinte.
+
+        `tipo` separa os canais ("resumo" no WhatsApp, "resumo_email" no
+        e-mail): no canal "ambos", um envio não pode calar o outro.
         """
         inicio, fim = janela_utc_do_dia(dia)
         stmt = select(func.count(CobrancaLog.id)).where(
             CobrancaLog.vendedor_id == vendedor_id,
-            CobrancaLog.tipo == "resumo",
+            CobrancaLog.tipo == tipo,
             CobrancaLog.status == "enviado",
             CobrancaLog.criado_em >= inicio,
             CobrancaLog.criado_em < fim,
@@ -115,7 +133,7 @@ class CobrancaLogRepository:
             .where(
                 CobrancaLog.vendedor_id == vendedor_id,
                 CobrancaLog.status == "pendente",
-                CobrancaLog.tipo != "resumo",
+                CobrancaLog.tipo.notin_(TIPOS_DE_RESUMO),
             )
             .order_by(CobrancaLog.criado_em)
             .limit(limite)
