@@ -27,6 +27,19 @@ export interface ClienteCreate {
   endereco?: string | null;
 }
 
+/**
+ * O que dá para mudar num cliente já cadastrado. O WhatsApp não entra: ele
+ * identifica o cliente dentro da carteira, e trocar de número é cadastrar de
+ * novo (mesma regra do ClienteUpdate da API).
+ */
+export interface ClienteUpdate {
+  nome?: string;
+  /** null apaga o CPF. */
+  cpf?: string | null;
+  /** null apaga o endereço. */
+  endereco?: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ClientesService {
   private http = inject(HttpClient);
@@ -37,5 +50,18 @@ export class ClientesService {
 
   criar(dados: ClienteCreate): Observable<Cliente> {
     return this.http.post<Cliente>(`${API_URL}/clientes`, dados);
+  }
+
+  /** PATCH: manda só os campos que mudam, e a API mantém o resto. */
+  editar(clienteId: string, dados: ClienteUpdate): Observable<Cliente> {
+    return this.http.patch<Cliente>(`${API_URL}/clientes/${clienteId}`, dados);
+  }
+
+  /**
+   * Exclusão suave: a API marca o cliente como inativo. Ele some da lista e
+   * para de ser cobrado, mas as vendas e os pagamentos continuam guardados.
+   */
+  remover(clienteId: string): Observable<void> {
+    return this.http.delete<void>(`${API_URL}/clientes/${clienteId}`);
   }
 }

@@ -9,7 +9,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { CobrancasService } from '../../core/cobrancas.service';
+import { ClientesService } from '../../core/clientes.service';
 import { PerfilCliente, VendasService } from '../../core/vendas.service';
+import { conferirCpf, formatarCpf } from '../../core/regras-cliente';
+import { aplicarMascara, mascararCpf } from '../../core/mascaras';
 import { bloqueadoPorAssinatura, motivoDoErro } from '../../core/erros';
 import { EsqueletoComponent } from '../../core/esqueleto.component';
 import { EstadoErroComponent } from '../../core/estado-erro.component';
@@ -42,6 +45,8 @@ import { formatarDinheiro } from '../../core/dinheiro';
           <div>
             <h2>{{ p.nome }}</h2>
             <p class="whats"><mat-icon>chat</mat-icon> {{ p.whatsapp_formatado }}</p>
+            @if (p.cpf) { <p class="dado">CPF {{ cpf(p.cpf) }}</p> }
+            @if (p.endereco) { <p class="dado">{{ p.endereco }}</p> }
           </div>
           <mat-card class="saldo" [class.zerado]="p.saldo_devedor === 0">
             <span class="rotulo">Saldo devedor</span>
@@ -59,7 +64,62 @@ import { formatarDinheiro } from '../../core/dinheiro';
               <mat-icon>add_shopping_cart</mat-icon> Nova venda
             </button>
           }
+          <button mat-stroked-button (click)="abrirEdicao()" [disabled]="editando()">
+            <mat-icon>edit</mat-icon> Editar dados
+          </button>
+          <button mat-button color="warn" (click)="pedirExclusao()" [disabled]="confirmandoExclusao()">
+            <mat-icon>person_remove</mat-icon> Excluir cliente
+          </button>
         </div>
+
+        @if (confirmandoExclusao()) {
+          <mat-card class="form-card confirmar-exclusao">
+            <mat-card-content>
+              <p><strong>Excluir {{ p.nome }}?</strong></p>
+              <p>Ele sai da sua lista e para de receber cobranças. As vendas e os
+                 pagamentos continuam guardados no histórico.</p>
+              <div class="acoes-form">
+                <button mat-stroked-button [disabled]="salvando()" (click)="cancelarExclusao()">
+                  Não, manter
+                </button>
+                <button mat-raised-button color="warn" [disabled]="salvando()" (click)="excluir()">
+                  <mat-icon>person_remove</mat-icon> Sim, excluir
+                </button>
+              </div>
+            </mat-card-content>
+          </mat-card>
+        }
+
+        @if (editando()) {
+          <mat-card class="form-card">
+            <mat-card-content>
+              <mat-form-field appearance="outline" class="campo">
+                <mat-label>Nome</mat-label>
+                <input matInput [(ngModel)]="edicao.nome" name="edicaoNome" maxlength="120" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="campo">
+                <mat-label>CPF (opcional)</mat-label>
+                <input matInput [(ngModel)]="edicao.cpf" name="edicaoCpf"
+                       (input)="aoDigitarCpf($event)"
+                       inputmode="numeric" maxlength="14" placeholder="000.000.000-00" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="campo">
+                <mat-label>Endereço (opcional)</mat-label>
+                <input matInput [(ngModel)]="edicao.endereco" name="edicaoEndereco" maxlength="200" />
+              </mat-form-field>
+              <p class="dica">O WhatsApp não muda por aqui: ele identifica o cliente.
+                 Para trocar de número, cadastre o cliente de novo.</p>
+              <div class="acoes-form">
+                <button mat-stroked-button [disabled]="salvando()" (click)="cancelarEdicao()">
+                  Cancelar
+                </button>
+                <button mat-raised-button color="primary" [disabled]="salvando()" (click)="salvarEdicao()">
+                  <mat-icon>save</mat-icon> Salvar alterações
+                </button>
+              </div>
+            </mat-card-content>
+          </mat-card>
+        }
 
         @if (mostrarForm()) {
           <mat-card class="form-card">
@@ -158,7 +218,10 @@ import { formatarDinheiro } from '../../core/dinheiro';
     .saldo .rotulo { font-size: 0.75rem; color: var(--texto-suave); }
     .saldo .valor { font-size: 1.6rem; font-weight: 600; color: var(--alerta); }
     .saldo.zerado .valor { color: var(--sucesso); }
-    .acoes { margin: 16px 0; }
+    .acoes { margin: 16px 0; display: flex; gap: 8px; flex-wrap: wrap; }
+    .dado { color: var(--texto-suave); margin: 4px 0 0; font-size: 0.9rem; }
+    .dica { color: var(--texto-suave); font-size: 0.85rem; margin: 0 0 12px; }
+    .acoes-form { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
     .form-card, .venda-card { margin-bottom: var(--vao-secao); }
     .campo { width: 100%; }
     .venda-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
@@ -182,7 +245,11 @@ export class ClientePerfilComponent implements OnInit {
   private router = inject(Router);
   private snack = inject(MatSnackBar);
   private cobrancas = inject(CobrancasService);
+  private clientes = inject(ClientesService);
   readonly cobrando = signal<boolean>(false);
+  readonly editando = signal<boolean>(false);
+  readonly confirmandoExclusao = signal<boolean>(false);
+  edicao = { nome: '', cpf: '', endereco: '' };
 
   readonly perfil = signal<PerfilCliente | null>(null);
   readonly carregando = signal<boolean>(true);
@@ -310,6 +377,81 @@ export class ClientePerfilComponent implements OnInit {
     });
   }
 
+  /** Abre o formulário já preenchido com o que está cadastrado hoje. */
+  abrirEdicao(): void {
+    const p = this.perfil();
+    if (!p) return;
+    this.edicao = { nome: p.nome, cpf: formatarCpf(p.cpf), endereco: p.endereco ?? '' };
+    this.confirmandoExclusao.set(false);
+    this.editando.set(true);
+  }
+
+  cancelarEdicao(): void { this.editando.set(false); }
+
+  aoDigitarCpf(evento: Event): void {
+    this.edicao.cpf = aplicarMascara(evento, mascararCpf);
+  }
+
+  salvarEdicao(): void {
+    const nome = this.edicao.nome.trim();
+    if (nome.length < 2) {
+      this.snack.open('O nome precisa ter pelo menos 2 letras.', 'OK', { duration: 3000 });
+      return;
+    }
+    // A API confere de novo. Aqui é só para a pessoa não esperar a viagem
+    // até o servidor para descobrir que faltou um dígito.
+    const cpf = conferirCpf(this.edicao.cpf);
+    if (!cpf.ok) {
+      this.snack.open(cpf.erro, 'OK', { duration: 4000 });
+      return;
+    }
+    this.salvando.set(true);
+    this.clientes.editar(this.clienteId, {
+      nome,
+      // Campo apagado vai como null, e a API apaga o valor guardado.
+      cpf: cpf.valor || null,
+      endereco: this.edicao.endereco.trim() || null,
+    }).subscribe({
+      next: () => {
+        this.snack.open('Dados do cliente atualizados', 'OK', { duration: 3000 });
+        this.editando.set(false);
+        this.salvando.set(false);
+        this.carregar();
+      },
+      error: (erro) => {
+        this.salvando.set(false);
+        if (bloqueadoPorAssinatura(erro)) return;
+        this.snack.open(motivoDoErro(erro, 'Os dados não foram alterados. Tente de novo.'),
+                        'OK', { duration: 4000 });
+      },
+    });
+  }
+
+  /** Primeiro clique só pergunta. Excluir é o segundo clique, no "Sim, excluir". */
+  pedirExclusao(): void {
+    this.editando.set(false);
+    this.confirmandoExclusao.set(true);
+  }
+
+  cancelarExclusao(): void { this.confirmandoExclusao.set(false); }
+
+  excluir(): void {
+    this.salvando.set(true);
+    this.clientes.remover(this.clienteId).subscribe({
+      next: () => {
+        this.salvando.set(false);
+        this.snack.open('Cliente excluído. O histórico dele continua guardado.', 'OK', { duration: 4000 });
+        this.router.navigate(['/clientes']);
+      },
+      error: (erro) => {
+        this.salvando.set(false);
+        if (bloqueadoPorAssinatura(erro)) return;
+        this.snack.open('O cliente não foi excluído. Ele continua na sua lista.', 'OK', { duration: 4000 });
+      },
+    });
+  }
+
+  readonly cpf = formatarCpf;
   readonly dinheiro = formatarDinheiro;
   data(iso: string): string { const [a, m, d] = iso.split('-'); return `${d}/${m}/${a}`; }
   rotuloStatus(s: string): string {
