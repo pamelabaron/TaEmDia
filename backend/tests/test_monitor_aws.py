@@ -138,7 +138,7 @@ class TestVigiaNoModelo:
     def test_confere_o_endereco_do_site(self, modelo):
         variaveis = _recurso(modelo, "Vigia")["Properties"]["Environment"]["Variables"]
         assert variaveis["ENDERECO"] == {"Ref": "Endereco"}
-        assert modelo["Parameters"]["Endereco"]["Default"] == "https://taemdia.duckdns.org"
+        assert modelo["Parameters"]["Endereco"]["Default"] == "https://taemdia.app.br"
 
     def test_so_tem_a_permissao_basica(self, modelo):
         """O vigia escreve o próprio registro e mais nada: não lê banco, não

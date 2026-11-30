@@ -86,7 +86,7 @@ def test_link_entre_documentos_vira_link_da_wiki(wiki):
 
 def test_link_para_fora_nao_e_tocado(wiki):
     """Link externo e âncora dentro da própria página seguem como estão."""
-    texto = "Veja o [site](https://taemdia.duckdns.org) e a [seção](#testes)."
+    texto = "Veja o [site](https://taemdia.app.br) e a [seção](#testes)."
     assert wiki.reescrever_links(texto) == texto
 
 

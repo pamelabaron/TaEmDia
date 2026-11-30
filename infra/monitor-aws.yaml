@@ -36,7 +36,7 @@ Parameters:
     Description: A maquina do TaEmDia (o ID comeca com i-).
   Endereco:
     Type: String
-    Default: https://taemdia.duckdns.org
+    Default: https://taemdia.app.br
     Description: Endereco do site, sem barra no fim.
     AllowedPattern: "^https://.+"
     ConstraintDescription: precisa comecar com https://.
@@ -106,7 +106,7 @@ Resources:
           import urllib.error
           import urllib.request
 
-          ENDERECO = os.environ.get("ENDERECO", "https://taemdia.duckdns.org").rstrip("/")
+          ENDERECO = os.environ.get("ENDERECO", "https://taemdia.app.br").rstrip("/")
           ESPERA_ENTRE_TENTATIVAS = 5
 
 

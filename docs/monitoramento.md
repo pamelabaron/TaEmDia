@@ -14,8 +14,8 @@ site:
 
 | Consulta | O que precisa voltar |
 |---|---|
-| `https://taemdia.duckdns.org/api/health` | resposta 200 **e** `"banco":"ok"` no corpo |
-| `https://taemdia.duckdns.org/` | resposta 200 |
+| `https://taemdia.app.br/api/health` | resposta 200 **e** `"banco":"ok"` no corpo |
+| `https://taemdia.app.br/` | resposta 200 |
 
 Se algo falhar, o vigia espera 5 segundos e tenta de novo. Só depois disso ele
 acusa. Três alarmes do CloudWatch mandam e-mail, e mandam outro quando a

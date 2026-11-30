@@ -6,7 +6,7 @@ cliente por cliente.
 > Projeto de Portfólio. Engenharia de Software, Católica SC.
 > Autora: Pâmela Baron, 2026.
 
-No ar em https://taemdia.duckdns.org
+No ar em https://taemdia.app.br
 
 ---
 

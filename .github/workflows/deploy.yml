@@ -217,7 +217,7 @@ jobs:
         run: |
           set -euo pipefail
           for tentativa in 1 2 3 4 5; do
-            CODIGO=$(curl -s -o /dev/null -w '%{http_code}' https://taemdia.duckdns.org/ || true)
+            CODIGO=$(curl -s -o /dev/null -w '%{http_code}' https://taemdia.app.br/ || true)
             [ "$CODIGO" = "200" ] && { echo "site no ar (HTTP 200)"; exit 0; }
             echo "tentativa $tentativa: HTTP $CODIGO"
             sleep 10

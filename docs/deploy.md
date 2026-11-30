@@ -8,8 +8,8 @@ Corresponde ao Sprint 10 / Marco M4 do RFC.
 > você. O restante já está preparado no projeto.
 
 **Escolhas desta instalação:** instância `t3.micro` (gratuita nos 12 primeiros
-meses de uma conta nova) e endereço em subdomínio gratuito do DuckDNS, sem custo
-de domínio.
+meses de uma conta nova) e domínio próprio, o `taemdia.app.br`, registrado no
+Registro.br.
 
 ---
 
@@ -57,19 +57,27 @@ configuração for desfeita (`backend/tests/test_topologia_producao.py`).
 > associe à instância. Enquanto ele estiver associado a uma instância ligada,
 > não há cobrança.
 
-## Passo 2. Criar o endereço (DuckDNS)
+## Passo 2. Apontar o domínio (Registro.br)
 
-1. Acesse **https://www.duckdns.org** e entre com uma conta Google ou GitHub.
-2. Crie um subdomínio, por exemplo `taemdia` → o endereço fica
-   `taemdia.duckdns.org`.
-3. No campo **current ip**, coloque o IP público da instância e clique em
-   **update ip**.
+O domínio é o `taemdia.app.br`, registrado no Registro.br e com os
+servidores DNS do próprio Registro.br.
 
-Confira, no seu computador:
+1. No Registro.br, abra o domínio, vá em **DNS** e depois em
+   **Configurar zona DNS**.
+2. Crie duas entradas do tipo **A**, as duas com o IP elástico da instância:
+   uma com o nome vazio (o `taemdia.app.br`) e outra com o nome `www`.
+3. Clique em **Salvar alterações**.
+
+Na primeira configuração, o Registro.br leva cerca de 2 horas para ativar a
+zona. Confira, no seu computador:
 
 ```bash
-ping taemdia.duckdns.org
+nslookup taemdia.app.br
 ```
+
+> Antes do domínio próprio, o endereço era um subdomínio gratuito do DuckDNS,
+> `taemdia.duckdns.org`. Ele pode continuar apontando para o mesmo IP enquanto
+> durar a troca.
 
 O IP que responder precisa ser o da instância. Se ainda não for, aguarde alguns
 minutos.
@@ -79,7 +87,7 @@ minutos.
 Conecte via SSH (no PowerShell do seu computador):
 
 ```bash
-ssh -i caminho/para/sua-chave.pem ubuntu@taemdia.duckdns.org
+ssh -i caminho/para/sua-chave.pem ubuntu@taemdia.app.br
 ```
 
 > Se o Windows recusar a chave por "permissões muito abertas", clique com o
@@ -139,8 +147,8 @@ POSTGRES_PASSWORD=<uma senha forte>
 DATABASE_URL=postgresql+psycopg://taemdia:<a mesma senha>@db:5432/taemdia
 JWT_SECRET=<chave aleatória com 32+ caracteres>
 WEBHOOK_TOKEN=<outro segredo aleatório>
-FRONTEND_URL=https://taemdia.duckdns.org
-GOOGLE_REDIRECT_URI=https://taemdia.duckdns.org/auth/google/callback
+FRONTEND_URL=https://taemdia.app.br
+GOOGLE_REDIRECT_URI=https://taemdia.app.br/auth/google/callback
 GOOGLE_CLIENT_ID=<do Google Cloud>
 GOOGLE_CLIENT_SECRET=<do Google Cloud>
 ADMIN_EMAILS=p.baron@catolicasc.edu.br
@@ -157,22 +165,29 @@ openssl rand -hex 32
 Para salvar no `nano`: `Ctrl+O`, `Enter`, `Ctrl+X`.
 
 > **Importante:** no Google Cloud, adicione o novo endereço
-> `https://taemdia.duckdns.org/auth/google/callback` nos *URIs de
-> redirecionamento autorizados*, e o endereço `https://taemdia.duckdns.org` nas
+> `https://taemdia.app.br/auth/google/callback` nos *URIs de
+> redirecionamento autorizados*, e o endereço `https://taemdia.app.br` nas
 > *origens JavaScript autorizadas* (ver `docs/google-oauth-setup.md`).
 
 ## Passo 6. Emitir o certificado HTTPS
 
 ```bash
 sudo apt install -y certbot
-sudo certbot certonly --standalone -d taemdia.duckdns.org
+sudo certbot certonly --standalone -d taemdia.app.br -d www.taemdia.app.br
 mkdir -p docker/nginx/certs
-sudo cp /etc/letsencrypt/live/taemdia.duckdns.org/fullchain.pem docker/nginx/certs/
-sudo cp /etc/letsencrypt/live/taemdia.duckdns.org/privkey.pem  docker/nginx/certs/
+sudo cp /etc/letsencrypt/live/taemdia.app.br/fullchain.pem docker/nginx/certs/
+sudo cp /etc/letsencrypt/live/taemdia.app.br/privkey.pem  docker/nginx/certs/
 sudo chown $USER docker/nginx/certs/*.pem
 ```
 
-O Let's Encrypt emite certificado para endereço do DuckDNS normalmente.
+O certificado vale para o `taemdia.app.br` e para o `www.taemdia.app.br`.
+
+> **No servidor atual, a pasta tem o nome antigo.** O certificado nasceu para o
+> `taemdia.duckdns.org` e depois foi ampliado (opção *Expand* do certbot) para
+> valer também para o `taemdia.app.br` e o `www.taemdia.app.br`. O certbot
+> mantém o nome da primeira pasta, então lá os arquivos ficam em
+> `/etc/letsencrypt/live/taemdia.duckdns.org/`. Para conferir os nomes e as
+> pastas: `sudo certbot certificates`.
 
 ## Passo 7. Subir o sistema
 
@@ -202,8 +217,8 @@ docker compose -f docker-compose.prod.yml ps
 
 Devem aparecer, no ar: `db`, `backend`, `agendador`, `frontend` e `nginx`.
 
-- `https://taemdia.duckdns.org/health` deve responder `{"status":"ok"}`.
-- Abra `https://taemdia.duckdns.org`. Deve aparecer a página de apresentação.
+- `https://taemdia.app.br/health` deve responder `{"status":"ok"}`.
+- Abra `https://taemdia.app.br`. Deve aparecer a página de apresentação.
 - Faça login com Google e confira o painel.
 - Confirme que o agendador está vivo:
 
@@ -244,10 +259,16 @@ docker compose -f docker-compose.prod.yml restart nginx
 
 **Renovar o certificado** (a cada 90 dias):
 ```bash
+docker compose -f docker-compose.prod.yml stop nginx
 sudo certbot renew
 sudo cp /etc/letsencrypt/live/taemdia.duckdns.org/*.pem docker/nginx/certs/
-docker compose -f docker-compose.prod.yml restart nginx
+sudo chown $USER docker/nginx/certs/*.pem
+docker compose -f docker-compose.prod.yml start nginx
 ```
+
+> O certificado foi emitido no modo `--standalone`: para renovar, o certbot
+> precisa da porta 80 livre. Por isso o Nginx para antes e volta depois. O site
+> fica fora do ar por cerca de um minuto.
 
 **Backup do banco:**
 ```bash
@@ -271,7 +292,8 @@ docker system prune -af   # remove imagens antigas não usadas
 ## Custos
 
 O `t3.micro` é gratuito nos 12 primeiros meses de uma conta nova (750 horas por
-mês, que cobrem o mês inteiro ligado). O endereço do DuckDNS é gratuito. Fora da
+mês, que cobrem o mês inteiro ligado). O domínio `taemdia.app.br` custa cerca de
+R$ 40 por ano no Registro.br. Fora da
 franquia, a instância fica em torno de US$ 7 a 9 por mês.
 
 Para economizar depois da franquia, é possível manter o servidor ligado apenas

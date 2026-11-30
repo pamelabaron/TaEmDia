@@ -1017,7 +1017,7 @@ existia dentro do próprio passo. Escrevi um teste que falhava por causa disso
 **Hospedagem:**
 
 > Numa máquina EC2 da AWS, Ubuntu, região Ohio. O domínio é
-> `taemdia.duckdns.org`, com HTTPS. Rodam cinco containers: Nginx, o site, a
+> `taemdia.app.br`, com HTTPS. Rodam cinco containers: Nginx, o site, a
 > API, o agendador e o PostgreSQL.
 >
 > A porta 22, de SSH, está **fechada**. Eu entro na máquina pelo Session

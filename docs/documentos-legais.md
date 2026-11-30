@@ -10,8 +10,8 @@ consentimento direto a este sistema.
 
 | Documento | Endereço |
 |---|---|
-| Política de Privacidade | https://taemdia.duckdns.org/privacidade |
-| Termos de Uso | https://taemdia.duckdns.org/termos |
+| Política de Privacidade | https://taemdia.app.br/privacidade |
+| Termos de Uso | https://taemdia.app.br/termos |
 
 O texto vive nos próprios componentes das páginas
 (`frontend/src/app/pages/legal/`), em um lugar só. Manter uma cópia aqui
