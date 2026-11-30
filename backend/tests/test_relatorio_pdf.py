@@ -1,4 +1,5 @@
 """Testes do relatório financeiro exportado em PDF."""
+from app.modules.cobrancas.regras import hoje_brasilia
 from datetime import date, timedelta
 
 import pytest
@@ -133,10 +134,10 @@ class TestApiPdf:
                                 json={"nome": "Ana", "whatsapp_numero": "5547999990022"}).json()["id"]
         cliente_http.post("/vendas", headers=cabecalho_auth, json={
             "cliente_id": cid, "valor_total": 300, "num_parcelas": 2,
-            "data_primeira_parcela": str(date.today()),
+            "data_primeira_parcela": str(hoje_brasilia()),
         })
         resp = cliente_http.get(
-            f"/relatorios/pdf?desde={date.today()}&ate={date.today() + timedelta(days=60)}",
+            f"/relatorios/pdf?desde={hoje_brasilia()}&ate={hoje_brasilia() + timedelta(days=60)}",
             headers=cabecalho_auth,
         )
         assert resp.status_code == 200

@@ -10,6 +10,7 @@ seguinte, e quem pergunta o dia a ele erra por um dia:
 A cobrança já tinha sido corrigida (test_dia_de_brasilia.py). Aqui a regra
 passa a valer para todos os módulos.
 """
+import ast
 import re
 from datetime import date
 from pathlib import Path
@@ -31,6 +32,37 @@ def test_nenhum_modulo_pergunta_o_dia_ao_relogio_do_container():
         str(arquivo.relative_to(APP))
         for arquivo in APP.rglob("*.py")
         if chamada.search(arquivo.read_text(encoding="utf-8"))
+    )
+    assert culpados == [], f"date.today() usa o dia UTC do container: {culpados}"
+
+
+def _chama_date_today(codigo: str) -> bool:
+    """Procura uma chamada de verdade a date.today(), e não a palavra num texto.
+
+    Lê o código como o Python lê (ast), para não confundir a chamada com os
+    avisos escritos em comentários e docstrings, como os deste arquivo.
+    """
+    for no in ast.walk(ast.parse(codigo)):
+        if (isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute)
+                and no.func.attr == "today" and isinstance(no.func.value, ast.Name)
+                and no.func.value.id == "date"):
+            return True
+    return False
+
+
+def test_nenhum_teste_pergunta_o_dia_ao_relogio_do_container():
+    """Os testes também precisam do dia de Brasília.
+
+    Com date.today() num teste, o teste e o sistema discordavam das 21h à
+    meia-noite: o teste montava a assinatura ou a parcela com o dia UTC, e o
+    sistema conferia com o de Brasília. Dezenove testes falhavam só nesse
+    horário, e passavam no resto do dia.
+    """
+    testes = Path(__file__).resolve().parent
+    culpados = sorted(
+        arquivo.name
+        for arquivo in testes.rglob("*.py")
+        if _chama_date_today(arquivo.read_text(encoding="utf-8"))
     )
     assert culpados == [], f"date.today() usa o dia UTC do container: {culpados}"
 

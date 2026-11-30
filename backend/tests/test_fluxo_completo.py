@@ -5,6 +5,7 @@
 
 Percorre todos os módulos em conjunto, do jeito que o vendedor usaria.
 """
+from app.modules.cobrancas.regras import hoje_brasilia
 from datetime import date, timedelta
 
 import pytest
@@ -35,12 +36,12 @@ def _dar_acesso(db, *vendedores):
 
     for v in vendedores:
         db.add(Assinatura(vendedor_id=v.id,
-                          valido_ate=date.today() + timedelta(days=7),
+                          valido_ate=hoje_brasilia() + timedelta(days=7),
                           origem="teste"))
     db.commit()
 
 
-HOJE = date.today()
+HOJE = hoje_brasilia()
 NUMERO_CLIENTE = "5547999990001"
 NUMERO_VENDEDOR = "5547900000000"
 

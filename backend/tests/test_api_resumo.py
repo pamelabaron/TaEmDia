@@ -3,11 +3,12 @@
 Cobre a janela de 7 dias (RN-R01), o isolamento entre contas (RNF07) e a
 escolha do canal de entrega.
 """
+from app.modules.cobrancas.regras import hoje_brasilia
 from datetime import date, timedelta
 
 import pytest
 
-HOJE = date.today()
+HOJE = hoje_brasilia()
 
 
 def _datas(cliente_http, cabecalho, dia: date):

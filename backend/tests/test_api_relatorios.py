@@ -1,9 +1,10 @@
 """Testes do painel financeiro e do ranking."""
+from app.modules.cobrancas.regras import hoje_brasilia
 from datetime import date, timedelta
 
 import pytest
 
-HOJE = date.today()
+HOJE = hoje_brasilia()
 
 
 @pytest.fixture()

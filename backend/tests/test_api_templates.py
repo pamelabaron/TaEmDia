@@ -1,4 +1,5 @@
 """Testes da API de templates de mensagem."""
+from app.modules.cobrancas.regras import hoje_brasilia
 import uuid
 
 
@@ -14,7 +15,7 @@ def _dar_acesso(db, *vendedores):
 
     for v in vendedores:
         db.add(Assinatura(vendedor_id=v.id,
-                          valido_ate=date.today() + timedelta(days=7),
+                          valido_ate=hoje_brasilia() + timedelta(days=7),
                           origem="teste"))
     db.commit()
 

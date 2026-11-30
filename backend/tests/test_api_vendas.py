@@ -1,10 +1,11 @@
 """Testes da API de vendas e parcelas (RN06, RN07, RF12, RF16)."""
+from app.modules.cobrancas.regras import hoje_brasilia
 import uuid
 from datetime import date, timedelta
 
 import pytest
 
-HOJE = date.today()
+HOJE = hoje_brasilia()
 
 
 @pytest.fixture()

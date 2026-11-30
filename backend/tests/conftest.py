@@ -99,9 +99,10 @@ def _criar_vendedor(db, email: str, nome: str, dias_de_acesso: int | None, orige
     `dias_de_acesso=None` cria um vendedor sem nenhuma assinatura. O estado de
     quem já venceu e nunca pagou.
     """
-    from datetime import date, timedelta
+    from datetime import timedelta
 
     from app.modules.assinatura.models import Assinatura
+    from app.modules.cobrancas.regras import hoje_brasilia
     from app.modules.vendedores.models import Vendedor
 
     v = Vendedor(google_email=email, nome=nome, whatsapp_numero="5547900000000")
@@ -110,7 +111,7 @@ def _criar_vendedor(db, email: str, nome: str, dias_de_acesso: int | None, orige
     db.refresh(v)
     if dias_de_acesso is not None:
         db.add(Assinatura(vendedor_id=v.id,
-                          valido_ate=date.today() + timedelta(days=dias_de_acesso),
+                          valido_ate=hoje_brasilia() + timedelta(days=dias_de_acesso),
                           origem=origem))
         db.commit()
     return v

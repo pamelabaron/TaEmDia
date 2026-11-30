@@ -14,6 +14,7 @@ E o caso mais delicado: quem responde "1 - Já paguei" tem a parcela marcada
 como aguardando conferência (RN12). Continuar cobrando essa pessoa é
 exatamente o constrangimento que os Termos de Uso dizem para não fazer.
 """
+from app.modules.cobrancas.regras import hoje_brasilia
 from datetime import date, timedelta
 
 import pytest
@@ -23,7 +24,7 @@ from app.modules.cobrancas.service import CobrancaService
 from app.modules.templates.repository import TemplateRepository
 from app.modules.whatsapp.client import SimuladorWhatsAppClient
 
-HOJE = date.today()
+HOJE = hoje_brasilia()
 
 
 @pytest.fixture()

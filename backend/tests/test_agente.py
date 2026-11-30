@@ -1,4 +1,5 @@
 """Testes do agente: respostas do devedor (UC09) e resumo diário (UC10)."""
+from app.modules.cobrancas.regras import hoje_brasilia
 from datetime import date, timedelta
 
 import pytest
@@ -13,7 +14,7 @@ from app.modules.cobrancas.repository import (
 from app.modules.whatsapp.client import SimuladorWhatsAppClient
 from tests.webhook_evolution import corpo_evolution
 
-HOJE = date.today()
+HOJE = hoje_brasilia()
 NUMERO = "5547999990001"
 
 

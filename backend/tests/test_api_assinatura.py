@@ -3,6 +3,7 @@
 O ponto central: quem venceu **continua lendo** e **não consegue gravar**. E
 isso vale mesmo chamando o endpoint direto, sem passar pela interface.
 """
+from app.modules.cobrancas.regras import hoje_brasilia
 import io
 import uuid
 from datetime import date, timedelta
@@ -58,7 +59,7 @@ class TestEscritaBloqueada:
                 "cliente_id": str(uuid.uuid4()),
                 "valor_total": 100,
                 "num_parcelas": 2,
-                "data_primeira_parcela": str(date.today()),
+                "data_primeira_parcela": str(hoje_brasilia()),
             },
             headers=cabecalho_vencido,
         )
@@ -222,7 +223,7 @@ class TestAprovacao:
                           headers=cabecalho_admin)
         r = cliente_http.get("/assinatura", headers=cabecalho_vencido)
         assert r.json()["situacao"] == "ativa"
-        assert r.json()["valido_ate"] == str(date.today() + timedelta(days=30))
+        assert r.json()["valido_ate"] == str(hoje_brasilia() + timedelta(days=30))
 
     def test_recusar_nao_libera(self, cliente_http, cabecalho_vencido, cabecalho_admin):
         pagamento = self._enviar(cliente_http, cabecalho_vencido)

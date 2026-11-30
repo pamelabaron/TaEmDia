@@ -20,6 +20,7 @@ na documentação em /docs), e não as anotações do código. A primeira tentat
 olhava os tipos do Python e tinha um ponto cego: o `EmailStr` não herda de
 texto, então um e-mail sem tamanho máximo passava limpo pela conferência.
 """
+from app.modules.cobrancas.regras import hoje_brasilia
 import importlib
 import io
 import pkgutil
@@ -222,7 +223,7 @@ class TestLimitesQueAVarreduraNaoAlcanca:
             "cliente_id": cliente_criado,
             "valor_total": 300.0,
             "num_parcelas": 3,
-            "data_primeira_parcela": str(date.today() - timedelta(days=30)),
+            "data_primeira_parcela": str(hoje_brasilia() - timedelta(days=30)),
         })
         assert resp.status_code == 201
 
