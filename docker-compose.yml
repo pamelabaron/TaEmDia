@@ -28,6 +28,8 @@ services:
       - ./backend:/app
       # Só para os testes conferirem a topologia de produção. Somente leitura.
       - ./docker-compose.prod.yml:/app/docker-compose.prod.yml:ro
+      # E este próprio arquivo, para os testes conferirem o de desenvolvimento.
+      - ./docker-compose.yml:/app/docker-compose.yml:ro
       - ./docker/nginx/taemdia.conf:/app/docker/nginx/taemdia.conf:ro
       # O CI e a configuração da análise estática. Sem estes dois, os testes
       # que conferem o pipeline pulam em silêncio aqui dentro e só reprovam
@@ -52,7 +54,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    # Aplica as migrações antes de ligar a API, igual à produção. Sem isto,
+    # quem clonava e rodava "docker compose up" ficava com o banco sem tabelas,
+    # e a API respondia erro em toda tela.
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 
   # Interface (frontend Angular). Servidor de desenvolvimento
   frontend:

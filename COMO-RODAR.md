@@ -47,7 +47,11 @@ Na pasta do projeto, rode:
 ```bash
 docker compose up
 ```
-Isso sobe três serviços juntos (banco, API e interface):
+Isso sobe três serviços juntos (banco, API e interface). Antes de ligar a API,
+o sistema aplica sozinho as migrações do banco (`alembic upgrade head`): na
+primeira vez, é aí que as tabelas são criadas. Depois de um `git pull` com
+migração nova, basta rodar `docker compose up` de novo.
+
 - A **interface (site)** em: http://localhost:4200
 - A **API** em: http://localhost:8000
 - A **documentação interativa da API** em: http://localhost:8000/docs
