@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import validar_access_token
+from app.core.security import ler_access_token
 from app.modules.monitoramento.coletor import Amostra, coletor
 
 #: Caminhos que o porteiro não anota: o monitor de saúde e o próprio painel
@@ -32,6 +32,9 @@ NAO_ANOTAR = ("/health", "/admin/monitoramento", "/web-vitals", "/whatsapp/webho
 #: rede de quem foi bloqueado e precisa conseguir entrar e desbloquear.
 SEMPRE_ABERTOS = ("/health", "/auth/", "/admin/")
 
+#: O que a conta excluída ainda alcança: o login, por onde ela reativa.
+ABERTOS_PARA_EXCLUIDA = ("/health", "/auth/google/")
+
 
 class Bloqueios:
     """IPs e contas barrados, em memória."""
@@ -39,10 +42,22 @@ class Bloqueios:
     def __init__(self) -> None:
         self.ips: set[str] = set()
         self.contas: set[uuid.UUID] = set()
+        # Contas que a própria pessoa excluiu, com a hora da exclusão (UTC).
+        # Só o token emitido antes dela é barrado (RN-E04): quem reativa ganha
+        # token novo, e o outro processo, com a lista ainda velha, deixa passar.
+        self.excluidas: dict[uuid.UUID, datetime] = {}
 
     def limpar(self) -> None:
         self.ips = set()
         self.contas = set()
+        self.excluidas = {}
+
+    def token_anterior_a_exclusao(self, vendedor_id: uuid.UUID, emitido: datetime | None) -> bool:
+        excluida = self.excluidas.get(vendedor_id)
+        if excluida is None:
+            return False
+        # Token sem hora de emissão é de antes desta regra: trata como antigo.
+        return emitido is None or emitido <= excluida
 
     def recarregar(self, sessao: Session | None = None) -> None:
         """Relê do banco. O outro processo da API descobre assim um bloqueio
@@ -56,6 +71,9 @@ class Bloqueios:
         try:
             self.ips = set(sessao.scalars(select(IpBloqueado.ip)))
             self.contas = set(sessao.scalars(select(Vendedor.id).where(Vendedor.ativo.is_(False))))
+            self.excluidas = dict(sessao.execute(
+                select(Vendedor.id, Vendedor.excluida_em).where(Vendedor.excluida_em.is_not(None))
+            ).all())
         finally:
             if propria:
                 sessao.close()
@@ -80,11 +98,12 @@ def _ip(scope) -> str:
     return (cliente[0] if cliente else "")[:64]
 
 
-def _vendedor(scope) -> uuid.UUID | None:
+def _token(scope) -> tuple[uuid.UUID, datetime | None] | None:
+    """Vendedor e hora de emissão do token, sem consultar o banco."""
     autorizacao = _cabecalho(scope, b"authorization") or ""
     if not autorizacao.lower().startswith("bearer "):
         return None
-    return validar_access_token(autorizacao[7:].strip())
+    return ler_access_token(autorizacao[7:].strip())
 
 
 class PorteiroDeMonitoramento:
@@ -99,12 +118,21 @@ class PorteiroDeMonitoramento:
         caminho: str = scope.get("path", "")
         metodo: str = scope.get("method", "")
         ip = _ip(scope)
-        vendedor_id = _vendedor(scope)
+        lido = _token(scope)
+        vendedor_id, emitido = lido if lido else (None, None)
 
         if not caminho.startswith(SEMPRE_ABERTOS) and (
             ip in bloqueios.ips or (vendedor_id is not None and vendedor_id in bloqueios.contas)
         ):
             await _responder_bloqueado(send)
+            return
+
+        # Conta excluída pela própria pessoa: a sessão que estava aberta cai
+        # (401 faz a tela voltar para a entrada). Só o login fica aberto, que é
+        # por onde ela reativa.
+        if (vendedor_id is not None and not caminho.startswith(ABERTOS_PARA_EXCLUIDA)
+                and bloqueios.token_anterior_a_exclusao(vendedor_id, emitido)):
+            await _responder_conta_excluida(send)
             return
 
         inicio = time.perf_counter()
@@ -131,6 +159,16 @@ class PorteiroDeMonitoramento:
                     ip=ip,
                     vendedor_id=vendedor_id,
                 ))
+
+
+async def _responder_conta_excluida(send) -> None:
+    corpo = json.dumps({"detail": "Esta conta foi excluída. Entre de novo para reativar."}).encode()
+    await send({
+        "type": "http.response.start",
+        "status": 401,
+        "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(corpo)).encode())],
+    })
+    await send({"type": "http.response.body", "body": corpo})
 
 
 async def _responder_bloqueado(send) -> None:

@@ -20,7 +20,13 @@ class Vendedor(Base):
     # Endereço da foto de perfil no Google. Guardamos o endereço, não a imagem:
     # o Google serve o arquivo, e assim não precisamos armazenar nem servir mídia.
     foto_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Bloqueio feito pela administração (painel de monitoramento).
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Quando (UTC) a própria pessoa pediu para excluir a conta. Vazio = conta
+    # em uso. Separado de `ativo`: voltar a entrar desfaz a exclusão, mas nunca
+    # um bloqueio da administração (RN-E01). Guarda a hora, não só o dia: o
+    # porteiro barra só o token emitido antes dela (RN-E04).
+    excluida_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora_utc)
 
 

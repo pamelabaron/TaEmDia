@@ -13,7 +13,15 @@ from app.db.session import get_db
 from app.modules.auth.deps import get_current_vendedor_id
 from app.modules.auth.google_client import montar_url_de_login, trocar_codigo_por_usuario
 from app.modules.auth.repository import VendedorRepository
-from app.modules.auth.schemas import VendedorOut
+from app.modules.auth.schemas import ExcluirContaIn, ExcluirContaOut, VendedorOut
+from app.modules.assinatura.deps import eh_administrador
+from app.modules.conta.repository import ContaRepository
+from app.modules.conta.service import (
+    ConfirmacaoNaoConfere,
+    ContaDaAdministracao,
+    ContaNaoEncontrada,
+    ContaService,
+)
 from app.modules.auth.service import AuthService
 from app.modules.vendedores.models import Vendedor
 
@@ -82,8 +90,9 @@ async def callback_google(
     service = AuthService(VendedorRepository(db))
     _, token = service.login_ou_cadastro(email=email, nome=nome, foto_url=foto_url)
     # O token vai no "fragmento" da URL (#), que não é enviado a servidores. O
-    # Angular lê e guarda localmente.
-    resposta = RedirectResponse(f"{settings.endereco_do_site}/auth/callback#token={token}")
+    # Angular lê e guarda localmente. Quem desfez uma exclusão ganha um aviso.
+    extra = "&reativada=1" if service.reativou else ""
+    resposta = RedirectResponse(f"{settings.endereco_do_site}/auth/callback#token={token}{extra}")
     # O state vale uma vez só.
     resposta.delete_cookie(COOKIE_STATE, path="/auth/google")
     return resposta
@@ -101,3 +110,35 @@ def dados_do_vendedor_logado(
     saida = VendedorOut.model_validate(vendedor)
     saida.administrador = (vendedor.google_email or "").lower() in settings.administradores
     return saida
+
+
+@router.delete("/me", response_model=ExcluirContaOut)
+def excluir_minha_conta(
+    dados: ExcluirContaIn,
+    vendedor_id: uuid.UUID = Depends(get_current_vendedor_id),
+    db: Session = Depends(get_db),
+):
+    """A própria pessoa exclui a conta (RN-E01).
+
+    Não passa pela trava da assinatura: quem deixou vencer também tem o direito
+    de ir embora. A conta fica guardada até `guardada_ate`; entrar de novo
+    nesse prazo desfaz tudo.
+    """
+    service = ContaService(ContaRepository(db))
+    try:
+        guardada_ate = service.excluir(
+            vendedor_id, dados.confirmacao, eh_admin=lambda vid: eh_administrador(db, vid)
+        )
+    except ContaNaoEncontrada:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Conta não encontrada.")
+    except ContaDaAdministracao:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Conta da administração não pode ser excluída por aqui.",
+        )
+    except ConfirmacaoNaoConfere:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "O e-mail digitado não é o desta conta. Confira e tente de novo.",
+        )
+    return ExcluirContaOut(guardada_ate=guardada_ate)

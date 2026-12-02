@@ -40,8 +40,18 @@ parcela  (1) ─── (N) resposta_devedor
 | google_email      | VARCHAR único | identificador de login (RF01/RF02)                |
 | nome              | VARCHAR       | vindo do perfil Google                            |
 | whatsapp_numero   | VARCHAR null  | número conectado via QR Code (Evolution API)      |
-| ativo             | BOOLEAN       | soft delete da conta                              |
+| ativo             | BOOLEAN       | bloqueio feito pela administração                 |
+| excluida_em       | TIMESTAMP null| quando a pessoa excluiu a conta (RN-E01). O prazo para voltar é derivado, não gravado |
 | criado_em         | TIMESTAMP     |                                                   |
+
+### email_com_teste
+| Coluna     | Tipo          | Regras                                                        |
+|------------|---------------|---------------------------------------------------------------|
+| impressao  | VARCHAR(64) PK| SHA-256 do e-mail em minúsculas. Nunca o e-mail (RN-E03, LGPD) |
+| criado_em  | TIMESTAMP     |                                                               |
+
+Sem ligação com `vendedor`, de propósito: a linha sobrevive à conta apagada,
+para os dias de teste valerem uma vez por e-mail.
 
 ### configuracao (1-para-1 com vendedor)
 | Coluna                      | Tipo         | Regras                                        |

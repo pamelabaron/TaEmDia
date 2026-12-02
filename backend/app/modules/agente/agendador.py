@@ -20,6 +20,8 @@ from app.modules.cobrancas.repository import (
 )
 from app.modules.cobrancas.service import CobrancaService
 from app.modules.configuracoes.repository import ConfiguracaoRepository
+from app.modules.conta.repository import ContaRepository
+from app.modules.conta.service import ContaService
 from app.modules.configuracoes.service import ConfiguracaoService
 from app.modules.relatorios.resumo import numero_do_resumo
 from app.modules.templates.repository import TemplateRepository
@@ -33,7 +35,10 @@ logger = logging.getLogger(__name__)
 
 
 def _vendedores_ativos(db):
-    return db.query(Vendedor).filter(Vendedor.ativo.is_(True)).all()
+    """Contas que cobram: nem bloqueadas, nem excluídas pela pessoa (RN-E04)."""
+    return (db.query(Vendedor)
+            .filter(Vendedor.ativo.is_(True), Vendedor.excluida_em.is_(None))
+            .all())
 
 
 def job_varredura_cobrancas() -> None:
@@ -121,6 +126,20 @@ def job_limpar_monitoramento() -> None:
         db.close()
 
 
+def job_apagar_contas_vencidas() -> None:
+    """Apaga de vez as contas excluídas cujo prazo de guarda passou (RN-E02).
+    Ver docs/especificacoes/exclusao-de-conta.md."""
+    db = SessionLocal()
+    try:
+        apagadas = ContaService(ContaRepository(db)).apagar_vencidas()
+        if apagadas:
+            logger.info("Exclusão de conta: %s contas apagadas de vez", apagadas)
+    except Exception:
+        logger.exception("Falha ao apagar contas excluídas")
+    finally:
+        db.close()
+
+
 _scheduler: BackgroundScheduler | None = None
 
 
@@ -144,6 +163,11 @@ def iniciar_agendador() -> BackgroundScheduler:
     sched.add_job(
         job_limpar_monitoramento, CronTrigger(hour=3, minute=30),
         id="limpeza_monitoramento", replace_existing=True,
+    )
+    # (d) contas excluídas cujo prazo passou, também de madrugada.
+    sched.add_job(
+        job_apagar_contas_vencidas, CronTrigger(hour=3, minute=45),
+        id="apagar_contas_vencidas", replace_existing=True,
     )
     sched.start()
     _scheduler = sched

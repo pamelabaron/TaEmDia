@@ -49,6 +49,7 @@ import './pages/cliente-perfil/cliente-perfil.component';
 import './pages/clientes/clientes.component';
 import './pages/cobrancas/cobrancas.component';
 import './pages/configuracoes/cobranca.component';
+import './pages/configuracoes/excluir-conta.component';
 import './pages/configuracoes/minha-assinatura.component';
 import './pages/configuracoes/pagina-assinatura.component';
 import './pages/configuracoes/resumo.component';

@@ -30,6 +30,7 @@ EXCECOES = {
     ("/admin/monitoramento/contas/{vendedor_id}/bloquear", "POST"): "protegido por exigir_admin",
     ("/admin/monitoramento/contas/{vendedor_id}/desbloquear", "POST"): "protegido por exigir_admin",
     ("/web-vitals", "POST"): "mede a velocidade da tela, não grava dado do assinante",
+    ("/auth/me", "DELETE"): "excluir a conta é direito de quem deixou vencer (RN-E01)",
 }
 
 #: Exceções que precisam estar protegidas por outra dependência, e qual.

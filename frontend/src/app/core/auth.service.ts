@@ -66,6 +66,16 @@ export class AuthService {
     );
   }
 
+  /**
+   * Exclui a própria conta (RN-E01). `confirmacao` é o e-mail digitado pela
+   * pessoa. Devolve até quando ela pode voltar atrás entrando de novo.
+   */
+  excluirConta(confirmacao: string): Observable<{ guardada_ate: string }> {
+    return this.http.delete<{ guardada_ate: string }>(`${API_URL}/auth/me`, {
+      body: { confirmacao },
+    });
+  }
+
   sair(): void {
     localStorage.removeItem(TOKEN_KEY);
     this.logado.set(false);
