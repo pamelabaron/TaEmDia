@@ -1,6 +1,6 @@
 """Acesso ao banco do log de cobranças e das respostas dos devedores."""
 import uuid
-from datetime import date, datetime, time
+from datetime import date
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -53,7 +53,8 @@ class CobrancaLogRepository:
             .limit(limite)
         )
         if desde is not None:
-            stmt = stmt.where(CobrancaLog.criado_em >= datetime.combine(desde, time.min))
+            # Meia-noite de Brasília, em UTC (criado_em é gravado em UTC).
+            stmt = stmt.where(CobrancaLog.criado_em >= janela_utc_do_dia(desde)[0])
         return [(linha[0], linha[1] or "Você") for linha in self.db.execute(stmt)]
 
     def cobrancas_do_dia(self, vendedor_id: uuid.UUID, dia: date) -> list[CobrancaLog]:
@@ -160,11 +161,13 @@ class RespostaRepository:
         return (self.db.scalar(stmt) or 0) > 0
 
     def do_dia(self, vendedor_id: uuid.UUID, dia: date) -> list[RespostaDevedor]:
-        inicio = datetime.combine(dia, time.min)
-        fim = datetime.combine(dia, time.max)
+        # Dia de Brasília convertido para UTC: recebido_em é gravado em UTC.
+        # Pelo dia em UTC, a resposta das 21h à meia-noite caía no dia seguinte.
+        inicio, fim = janela_utc_do_dia(dia)
         stmt = select(RespostaDevedor).where(
             RespostaDevedor.vendedor_id == vendedor_id,
-            RespostaDevedor.recebido_em.between(inicio, fim),
+            RespostaDevedor.recebido_em >= inicio,
+            RespostaDevedor.recebido_em < fim,
         )
         return list(self.db.scalars(stmt))
 

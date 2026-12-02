@@ -199,3 +199,45 @@ class TestAgoraUtc:
             if "utcnow" in a.read_text(encoding="utf-8")
         )
         assert culpados == [], f"datetime.utcnow() é descontinuada: {culpados}"
+
+
+def test_resposta_das_22h_entra_no_resumo_do_proprio_dia(db, vendedor):
+    """A resposta do cliente é gravada em UTC. Às 22h de Brasília o UTC já é
+    o dia seguinte, e a consulta pelo dia em UTC deixava a resposta fora do
+    resumo da noite. O CI de 01/12/2026, que rodou às 21h24, pegou isso."""
+    from app.modules.clientes.models import Cliente
+    from app.modules.cobrancas.models import RespostaDevedor
+    from app.modules.cobrancas.repository import RespostaRepository
+
+    dia = date(2026, 11, 30)
+    cliente = Cliente(vendedor_id=vendedor.id, nome="Maria", whatsapp_numero="5547999990000")
+    db.add(cliente)
+    db.commit()
+    as_22h_utc = datetime(2026, 12, 1, 1, 0)  # 22h do dia 30 em Brasília
+    as_2h_utc = datetime(2026, 11, 30, 2, 0)  # 23h do dia 29 em Brasília
+    for quando in (as_22h_utc, as_2h_utc):
+        db.add(RespostaDevedor(vendedor_id=vendedor.id, cliente_id=cliente.id,
+                               opcao="1_ja_paguei", recebido_em=quando))
+    db.commit()
+
+    do_dia = RespostaRepository(db).do_dia(vendedor.id, dia)
+
+    assert [r.recebido_em for r in do_dia] == [as_22h_utc]
+
+
+def test_historico_desde_um_dia_comeca_a_meia_noite_de_brasilia(db, vendedor):
+    """O filtro "desde" do histórico começava à meia-noite UTC, que são 21h
+    da véspera em Brasília: a cobrança das 22h do dia anterior aparecia."""
+    from app.modules.cobrancas.models import CobrancaLog
+    from app.modules.cobrancas.repository import CobrancaLogRepository
+
+    vespera_22h = datetime(2026, 12, 1, 1, 0)   # 22h do dia 30 em Brasília
+    dia_1_10h = datetime(2026, 12, 1, 13, 0)    # 10h do dia 1 em Brasília
+    for quando in (vespera_22h, dia_1_10h):
+        db.add(CobrancaLog(vendedor_id=vendedor.id, tipo="atraso", conteudo="x",
+                           status="enviado", criado_em=quando))
+    db.commit()
+
+    linhas = CobrancaLogRepository(db).listar(vendedor.id, desde=date(2026, 12, 1))
+
+    assert [log.criado_em for log, _ in linhas] == [dia_1_10h]
