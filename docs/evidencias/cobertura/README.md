@@ -1,10 +1,25 @@
 # Cobertura de testes
 
-Meta da linha Web Apps: 75% no backend e 25% no frontend.
+Meta da linha Web Apps: 75% no backend e 25% no frontend. Prints de 03/12/2026.
 
-| Arquivo | O que mostra |
-|---|---|
-| `01-backend-pytest.png` | `docker compose exec backend pytest`: todos os testes passando e a linha `TOTAL` com a cobertura |
-| `02-backend-relatorio.png` | O relatório `backend/htmlcov/index.html`, arquivo por arquivo |
-| `03-frontend-karma.png` | `docker compose --profile testes run --rm frontend-testes`: `Executed ... SUCCESS` e a cobertura |
-| `04-sonarcloud.png` | O painel do SonarQube Cloud com o portão de qualidade aprovado e a cobertura |
+## Backend: 817 testes, 95% de cobertura
+
+`docker compose exec backend pytest`
+
+![Testes do backend passando, com a cobertura total](01-backend-pytest.png)
+
+O relatório `backend/htmlcov/index.html`, arquivo por arquivo:
+
+![Relatório de cobertura do backend](02-backend-relatorio.png)
+
+## Frontend: 305 testes, 78,6% de cobertura
+
+`docker compose --profile testes run --rm frontend-testes`
+
+![Testes do frontend passando, com o resumo da cobertura](03-frontend-karma.png)
+
+## SonarQube Cloud
+
+Portão de qualidade aprovado, com a cobertura do backend e do frontend juntas:
+
+![Painel do SonarQube Cloud](04-sonarcloud.png)

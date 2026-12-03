@@ -97,7 +97,7 @@ de produção.
 ## O que olhar além das telas
 
 - **Testes:** `docker compose exec backend pytest` (cobertura de 95%) e
-  `docker compose --profile testes run --rm frontend-testes` (77%).
+  `docker compose --profile testes run --rm frontend-testes` (78,6%).
 - **Análise estática:** https://sonarcloud.io/dashboard?id=pamelabaron_TaEmDia
 - **CI/CD:** aba Actions do repositório. O deploy só acontece se os testes e a
   análise passarem.
