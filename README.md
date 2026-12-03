@@ -124,6 +124,11 @@ São 727 testes no backend, cobrindo 95% do código, e 260 no frontend, cobrindo
 
 | Documento | Sobre |
 |---|---|
+| [RFC](docs/rfc/RFC-TaEmDia.pdf) | A proposta do projeto, versão 2.0, com a situação atual no capítulo 8 |
+| [docs/requisitos.md](docs/requisitos.md) | Requisitos, regras de negócio e casos de uso |
+| [docs/arquitetura.md](docs/arquitetura.md) | Diagramas C4: contexto, containers e componentes |
+| [docs/roteiro-do-avaliador.md](docs/roteiro-do-avaliador.md) | Passo a passo para testar o sistema em produção |
+| [docs/evidencias/](docs/evidencias/) | Prints de cobertura, CI/CD e monitoramento |
 | [COMO-RODAR.md](COMO-RODAR.md) | Instalar e rodar |
 | [docs/convencoes.md](docs/convencoes.md) | As regras que valem para o código inteiro |
 | [docs/zona-morta.md](docs/zona-morta.md) | Erros já cometidos no projeto, e como evitar cada um |

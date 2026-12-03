@@ -12,6 +12,7 @@ Uso:
 O robô em .github/workflows/wiki.yml chama este script e envia o resultado.
 Os testes vivem em backend/tests/test_wiki.py.
 """
+import posixpath
 import re
 import sys
 import unicodedata
@@ -22,6 +23,9 @@ from pathlib import Path
 #: derivado do arquivo, mas o teste reclama: nome bom se escolhe, não se deduz.
 TITULOS = {
     "COMO-RODAR.md": "Como rodar o projeto",
+    "docs/roteiro-do-avaliador.md": "Roteiro do avaliador",
+    "docs/requisitos.md": "Requisitos e casos de uso",
+    "docs/arquitetura.md": "Arquitetura",
     "docs/instalacao-ambiente.md": "Instalação do ambiente",
     "docs/modelo-de-dados.md": "Modelo de dados",
     "docs/testes.md": "Testes",
@@ -40,6 +44,9 @@ TITULOS = {
 
 #: A ordem do menu lateral. Do primeiro contato ao que só interessa depois.
 ORDEM = [
+    "Roteiro do avaliador",
+    "Requisitos e casos de uso",
+    "Arquitetura",
     "Como rodar o projeto",
     "Instalação do ambiente",
     "Modelo de dados",
@@ -114,18 +121,27 @@ def _mapa_de_links(raiz: Path) -> dict[str, str]:
     }
 
 
-def reescrever_links(texto: str, raiz: Path | None = None) -> str:
+#: Onde o arquivo do repositório pode ser lido, para o que não é página da Wiki.
+ENDERECO_NO_GITHUB = "https://github.com/pamelabaron/TaEmDia/blob/main/"
+
+
+def reescrever_links(texto: str, raiz: Path | None = None, origem: str = PAGINA_INICIAL) -> str:
     """Troca links de arquivo por links de página da Wiki.
 
     No repositório, um documento aponta para o outro por caminho de pasta
-    ("docs/testes.md"). Na Wiki essa pasta não existe e o link quebra. A Wiki
-    referencia a página pelo nome, sem extensão.
+    ("docs/testes.md", ou só "testes.md" de dentro de docs/). Na Wiki essa
+    pasta não existe e o link quebra. A Wiki referencia a página pelo nome,
+    sem extensão. `origem` é o arquivo onde o link está: o caminho é resolvido
+    a partir da pasta dele, como o GitHub faz.
 
-    Links para fora (http) e âncoras internas (#secao) não são tocados.
+    O que não vira página (o PDF do RFC, uma pasta, um arquivo de código)
+    passa a apontar para o arquivo no GitHub. Links para fora (http) e
+    âncoras internas (#secao) não são tocados.
     """
     mapa = _mapa_de_links(raiz) if raiz is not None else {
         caminho: arquivo_da_pagina(titulo) for caminho, titulo in TITULOS.items()
     }
+    pasta_de_origem = posixpath.dirname(origem)
 
     def trocar(achado: re.Match) -> str:
         alvo = achado.group(2)
@@ -133,11 +149,14 @@ def reescrever_links(texto: str, raiz: Path | None = None) -> str:
             return achado.group(0)
         # O link pode vir com âncora: docs/testes.md#cobertura
         caminho, _, ancora = alvo.partition("#")
-        caminho = caminho.lstrip("./")
-        if caminho not in mapa:
-            return achado.group(0)
-        destino = mapa[caminho] + (f"#{ancora}" if ancora else "")
-        return f"[{achado.group(1)}]({destino})"
+        final_barra = "/" if caminho.endswith("/") else ""
+        resolvido = posixpath.normpath(posixpath.join(pasta_de_origem, caminho))
+        if resolvido.startswith(".."):
+            return achado.group(0)  # sai do repositório: não há o que fazer
+        sufixo = f"#{ancora}" if ancora else ""
+        if resolvido in mapa:
+            return f"[{achado.group(1)}]({mapa[resolvido]}{sufixo})"
+        return f"[{achado.group(1)}]({ENDERECO_NO_GITHUB}{resolvido}{final_barra}{sufixo})"
 
     return re.sub(r"\[([^\]]*)\]\(([^)]+)\)", trocar, texto)
 
@@ -193,7 +212,7 @@ def gerar(raiz: Path, saida: Path) -> dict[str, str]:
 
     for relativo, titulo in encontrados.items():
         origem = raiz / relativo
-        texto = reescrever_links(origem.read_text(encoding="utf-8"), raiz)
+        texto = reescrever_links(origem.read_text(encoding="utf-8"), raiz, origem=relativo)
         nome = arquivo_da_pagina(titulo)
         (saida / f"{nome}.md").write_text(f"{AVISO}\n{texto}", encoding="utf-8")
         paginas[titulo] = nome

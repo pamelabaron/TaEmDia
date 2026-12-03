@@ -127,3 +127,43 @@ def test_nenhuma_pagina_mantem_link_para_a_pasta_docs(wiki, raiz, tmp_path):
         if "](docs/" in pagina.read_text(encoding="utf-8")
     ]
     assert not com_sobra, f"Páginas com link para docs/: {com_sobra}"
+
+
+def test_link_entre_documentos_da_pasta_docs_vira_link_da_wiki(wiki):
+    """Dentro de docs/, um documento aponta para o outro sem a pasta
+    ("requisitos.md"). O caminho é resolvido a partir de quem aponta."""
+    texto = "Ver os [requisitos](requisitos.md) e os [testes](../docs/testes.md)."
+    resultado = wiki.reescrever_links(texto, origem="docs/roteiro-do-avaliador.md")
+    assert resultado == "Ver os [requisitos](Requisitos-e-casos-de-uso) e os [testes](Testes)."
+
+
+def test_link_para_arquivo_que_nao_e_pagina_aponta_para_o_github(wiki):
+    """O PDF do RFC, uma pasta ou um arquivo de código não viram página da
+    Wiki. Lá o caminho relativo quebraria: vira o endereço no GitHub."""
+    texto = "O [RFC](rfc/RFC-TaEmDia.pdf), os [prints](evidencias/) e o [monitor](../infra/monitor-aws.yaml)."
+    resultado = wiki.reescrever_links(texto, origem="docs/requisitos.md")
+    base = "https://github.com/pamelabaron/TaEmDia/blob/main/"
+    assert resultado == (
+        f"O [RFC]({base}docs/rfc/RFC-TaEmDia.pdf), os [prints]({base}docs/evidencias/) "
+        f"e o [monitor]({base}infra/monitor-aws.yaml)."
+    )
+
+
+def test_link_do_readme_para_arquivo_que_nao_e_pagina(wiki):
+    texto = "[RFC](docs/rfc/RFC-TaEmDia.pdf)"
+    assert wiki.reescrever_links(texto) == (
+        "[RFC](https://github.com/pamelabaron/TaEmDia/blob/main/docs/rfc/RFC-TaEmDia.pdf)"
+    )
+
+
+def test_nenhuma_pagina_tem_link_relativo_quebrado(wiki, raiz, tmp_path):
+    """Na Wiki só valem: nome de página, endereço completo ou âncora."""
+
+    wiki.gerar(raiz, tmp_path)
+    nomes = {p.stem for p in tmp_path.glob("*.md")}
+    quebrados = []
+    for pagina in tmp_path.glob("*.md"):
+        for alvo in wiki.links_do_texto(pagina.read_text(encoding="utf-8")):
+            if alvo not in nomes:
+                quebrados.append(f"{pagina.name}: {alvo}")
+    assert not quebrados, f"Links que não levam a lugar nenhum na Wiki: {quebrados}"
