@@ -173,8 +173,7 @@ const CHAVE_ENCOLHIDA = 'taemdia_barra_encolhida';
           @if (assinatura.bloqueada()) {
             <a class="faixa vencida" routerLink="/minha-assinatura">
               <mat-icon inline>lock</mat-icon>
-              Sua assinatura venceu. Você continua vendo tudo, mas não consegue cadastrar nem
-              cobrar. <strong>Renovar</strong>
+              Sua assinatura venceu
             </a>
           } @else {
             @if (assinatura.acabando(); as dias) {

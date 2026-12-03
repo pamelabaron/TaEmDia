@@ -61,3 +61,32 @@ export function aplicarMascara(evento: Event, mascara: (texto: string) => string
   campo.value = valor;
   return valor;
 }
+
+/** R$ 1.000.000,00, o teto da venda (RN-L01), tem 9 dígitos. Mais que isso é engano. */
+const DIGITOS_DO_VALOR = 9;
+
+/**
+ * "1.234,56", formado como na maquininha de cartão: os dígitos entram pela
+ * direita, e os dois últimos são sempre os centavos. Assim o campo mostra as
+ * duas casas desde o primeiro dígito, e ninguém fica em dúvida se "1000" é
+ * mil reais ou dez.
+ */
+export function mascararDinheiro(texto: string | null | undefined): string {
+  const d = soDigitos(texto).replace(/^0+/, '').slice(0, DIGITOS_DO_VALOR);
+  if (!d) return '';
+  const comCentavos = d.padStart(3, '0');
+  const reais = comCentavos.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${reais},${comCentavos.slice(-2)}`;
+}
+
+/** O texto do campo como número: "1.234,56" vira 1234.56. Vazio vira null. */
+export function textoParaValor(texto: string | null | undefined): number | null {
+  const d = soDigitos(texto);
+  return d ? Number(d) / 100 : null;
+}
+
+/** O caminho de volta, para preencher o campo ao editar: 1234.5 vira "1.234,50". */
+export function valorParaTexto(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined) return '';
+  return mascararDinheiro(String(Math.round(valor * 100)));
+}

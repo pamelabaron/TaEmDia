@@ -203,6 +203,26 @@ def test_cada_vendedor_cobra_pelo_proprio_whatsapp(db, vendedor, monkeypatch):
     assert usados[outra.id] is criados[outra.id]
 
 
+
+def test_robo_nao_cobra_quem_esta_com_a_assinatura_vencida(db, vendedor, vendedor_vencido, monkeypatch):
+    """O "Cobrar agora" responde 402 para quem venceu. O robô segue a mesma regra."""
+    from app.modules.agente import agendador
+    from app.modules.cobrancas.service import CobrancaService
+    from app.modules.whatsapp.client import SimuladorWhatsAppClient
+
+    cobrados = []
+    monkeypatch.setattr(agendador, "dentro_horario_comercial", lambda: True)
+    monkeypatch.setattr(agendador, "get_whatsapp_client", lambda vid: SimuladorWhatsAppClient())
+    monkeypatch.setattr(agendador, "SessionLocal", lambda: _SessaoQueNaoFecha(db))
+    monkeypatch.setattr(CobrancaService, "reenviar_pendentes", lambda self, vid, hoje=None: 0)
+    monkeypatch.setattr(CobrancaService, "varrer_e_cobrar",
+                        lambda self, vid, dias, **kw: cobrados.append(vid) or [])
+
+    agendador.job_varredura_cobrancas()
+
+    assert vendedor.id in cobrados
+    assert vendedor_vencido.id not in cobrados
+
 # ------------------------------------------- o que a tela de conexão mostra
 def _cliente_com_respostas(monkeypatch, respostas):
     """Cliente da Evolution com respostas falsas, escolhidas por trecho do endereço."""

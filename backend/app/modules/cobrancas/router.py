@@ -102,7 +102,7 @@ def disparar_cobranca(
     return CobrancaLogOut(
         id=log.id, cliente_id=log.cliente_id, cliente_nome="",
         parcela_id=log.parcela_id, tipo=log.tipo, conteudo=log.conteudo,
-        status=log.status, criado_em=log.criado_em,
+        status=log.status, simulada=log.detalhe == "simulado", criado_em=log.criado_em,
     )
 
 

@@ -77,7 +77,12 @@ const ROTULO_STATUS: Record<string, string> = {
               </span>
               <span class="direita">
                 <span class="etiqueta" [class]="'tipo-' + l.tipo">{{ rotulo(l.tipo) }}</span>
-                <span class="status" [class]="'status-' + l.status">{{ rotuloStatus(l.status) }}</span>
+                @if (l.simulada && l.status === 'enviado') {
+                  <span class="status status-simulada"
+                        title="Modo simulador: a mensagem foi registrada, mas não foi enviada pelo WhatsApp.">Simulada</span>
+                } @else {
+                  <span class="status" [class]="'status-' + l.status">{{ rotuloStatus(l.status) }}</span>
+                }
               </span>
             </div>
             <p class="mensagem">{{ l.conteudo }}</p>
@@ -105,6 +110,7 @@ const ROTULO_STATUS: Record<string, string> = {
     .tipo-resumo, .tipo-resumo_email { background: var(--sucesso-bg); color: var(--sucesso); }
     .status { font-size: 0.75rem; color: var(--alerta); }
     .status-enviado { color: var(--sucesso); }
+    .status-simulada { color: var(--neutro); }
     /* Cinza neutro: não é erro a corrigir nem envio a esperar. */
     .status-descartada { color: var(--neutro); }
     .mensagem { white-space: pre-wrap; color: var(--texto); font-size: 0.88rem; margin: 8px 0 4px; }

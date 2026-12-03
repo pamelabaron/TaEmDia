@@ -243,6 +243,7 @@ class CobrancaService:
                 "tipo": log.tipo,
                 "conteudo": log.conteudo,
                 "status": log.status,
+                "simulada": log.detalhe == "simulado",
                 "criado_em": log.criado_em,
             }
             for log, nome in self.log_repo.listar(vendedor_id, desde)

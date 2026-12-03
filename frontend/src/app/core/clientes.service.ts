@@ -38,6 +38,8 @@ export interface ClienteUpdate {
   cpf?: string | null;
   /** null apaga o endereço. */
   endereco?: string | null;
+  /** Desligado, o robô deixa de cobrar este cliente sozinho. */
+  envio_auto_ativo?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })

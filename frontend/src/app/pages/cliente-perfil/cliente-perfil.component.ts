@@ -7,12 +7,15 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { CobrancasService } from '../../core/cobrancas.service';
 import { ClientesService } from '../../core/clientes.service';
-import { PerfilCliente, VendasService } from '../../core/vendas.service';
+import { PerfilCliente, Venda, VendasService } from '../../core/vendas.service';
 import { conferirCpf, formatarCpf } from '../../core/regras-cliente';
-import { aplicarMascara, mascararCpf } from '../../core/mascaras';
+import {
+  aplicarMascara, mascararCpf, mascararDinheiro, textoParaValor, valorParaTexto,
+} from '../../core/mascaras';
 import { bloqueadoPorAssinatura, motivoDoErro } from '../../core/erros';
 import { EsqueletoComponent } from '../../core/esqueleto.component';
 import { EstadoErroComponent } from '../../core/estado-erro.component';
@@ -24,7 +27,7 @@ import { formatarDinheiro } from '../../core/dinheiro';
   standalone: true,
   imports: [
     FormsModule, MatCardModule, MatFormFieldModule, MatInputModule,
-    MatButtonModule, MatIconModule, MatProgressSpinnerModule,
+    MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatSlideToggleModule,
     EsqueletoComponent, EstadoErroComponent, EstadoVazioComponent,
   ],
   template: `
@@ -47,6 +50,10 @@ import { formatarDinheiro } from '../../core/dinheiro';
             <p class="whats"><mat-icon>chat</mat-icon> {{ p.whatsapp_formatado }}</p>
             @if (p.cpf) { <p class="dado">CPF {{ cpf(p.cpf) }}</p> }
             @if (p.endereco) { <p class="dado">{{ p.endereco }}</p> }
+            <mat-slide-toggle class="chave-cobranca" [checked]="p.envio_auto_ativo"
+                              [disabled]="salvando()" (change)="alterarCobrancaAutomatica($event.checked)">
+              Cobrança automática para este cliente
+            </mat-slide-toggle>
           </div>
           <mat-card class="saldo" [class.zerado]="p.saldo_devedor === 0">
             <span class="rotulo">Saldo devedor</span>
@@ -125,9 +132,11 @@ import { formatarDinheiro } from '../../core/dinheiro';
           <mat-card class="form-card">
             <mat-card-content>
               <mat-form-field appearance="outline" class="campo">
-                <mat-label>Valor total (R$)</mat-label>
-                <input matInput type="number" min="0.01" max="1000000" step="0.01"
-                       [(ngModel)]="nova.valor_total" name="valor" />
+                <mat-label>Valor total</mat-label>
+                <span matTextPrefix>R$&nbsp;</span>
+                <input matInput [(ngModel)]="nova.valor" name="valor"
+                       (input)="nova.valor = mascararValor($event)"
+                       inputmode="numeric" maxlength="12" placeholder="0,00" />
               </mat-form-field>
               <mat-form-field appearance="outline" class="campo">
                 <mat-label>Número de parcelas (1 a 60)</mat-label>
@@ -167,11 +176,49 @@ import { formatarDinheiro } from '../../core/dinheiro';
                   @if (v.status === 'cancelada') { <span class="tag-cancelada">CANCELADA</span> }
                 </div>
                 @if (v.status === 'ativa') {
-                  <button mat-button color="warn" (click)="cancelar(v.id)">
-                    <mat-icon>delete_outline</mat-icon> Cancelar venda
-                  </button>
+                  <div class="acoes-venda">
+                    @if (podeEditar(v)) {
+                      <button mat-button (click)="abrirEdicaoVenda(v)" [disabled]="vendaEmEdicao() === v.id">
+                        <mat-icon>edit</mat-icon> Editar venda
+                      </button>
+                    }
+                    <button mat-button color="warn" (click)="cancelar(v.id)">
+                      <mat-icon>delete_outline</mat-icon> Cancelar venda
+                    </button>
+                  </div>
                 }
               </div>
+              @if (vendaEmEdicao() === v.id) {
+                <div class="form-edicao-venda">
+                  <mat-form-field appearance="outline" class="campo">
+                    <mat-label>Valor total</mat-label>
+                    <span matTextPrefix>R$&nbsp;</span>
+                    <input matInput [(ngModel)]="edicaoVenda.valor" name="edicaoValor"
+                           (input)="edicaoVenda.valor = mascararValor($event)"
+                           inputmode="numeric" maxlength="12" placeholder="0,00" />
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="campo">
+                    <mat-label>Número de parcelas (1 a 60)</mat-label>
+                    <input matInput type="number" min="1" max="60"
+                           [(ngModel)]="edicaoVenda.num_parcelas" name="edicaoNum" />
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="campo">
+                    <mat-label>Data da 1ª parcela</mat-label>
+                    <input matInput type="date" [min]="dataMinima" [max]="dataMaxima"
+                           [(ngModel)]="edicaoVenda.data_primeira_parcela" name="edicaoData" />
+                  </mat-form-field>
+                  <p class="dica">As parcelas são calculadas de novo. Dá para editar enquanto
+                     nenhuma parcela foi paga.</p>
+                  <div class="acoes-form">
+                    <button mat-stroked-button [disabled]="salvando()" (click)="cancelarEdicaoVenda()">
+                      Cancelar
+                    </button>
+                    <button mat-raised-button color="primary" [disabled]="salvando()" (click)="salvarEdicaoVenda(v.id)">
+                      <mat-icon>save</mat-icon> Salvar venda
+                    </button>
+                  </div>
+                </div>
+              }
               <div class="tabela-rolavel">
               <table class="parcelas">
                 <tr>
@@ -223,6 +270,11 @@ import { formatarDinheiro } from '../../core/dinheiro';
     .dica { color: var(--texto-suave); font-size: 0.85rem; margin: 0 0 12px; }
     .acoes-form { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
     .form-card, .venda-card { margin-bottom: var(--vao-secao); }
+    /* Sem isto o valor da venda e a tabela encostavam na borda do cartão. */
+    .venda-card { padding: 16px; }
+    .acoes-venda { display: flex; gap: 4px; flex-wrap: wrap; }
+    .form-edicao-venda { margin: 8px 0 16px; }
+    .chave-cobranca { margin-top: 12px; display: block; }
     .campo { width: 100%; }
     .venda-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
     .venda-card.cancelada { opacity: 0.6; }
@@ -257,7 +309,10 @@ export class ClientePerfilComponent implements OnInit {
   readonly mostrarForm = signal<boolean>(false);
   readonly salvando = signal<boolean>(false);
   private clienteId = '';
-  nova = { valor_total: null as number | null, num_parcelas: 1, data_primeira_parcela: '' };
+  /** O valor fica como texto mascarado ("1.234,56") e só vira número ao salvar. */
+  nova = this.parcelamentoVazio();
+  readonly vendaEmEdicao = signal<string | null>(null);
+  edicaoVenda = this.parcelamentoVazio();
 
   /** Teto do valor de uma venda, igual ao da API (RN-L01). */
   readonly VALOR_MAXIMO = 1_000_000;
@@ -269,7 +324,12 @@ export class ClientePerfilComponent implements OnInit {
   private anosDeHoje(anos: number): string {
     const d = new Date();
     d.setFullYear(d.getFullYear() + anos);
-    return d.toISOString().slice(0, 10);
+    // A data do relógio da pessoa. O toISOString() dava a data UTC, que das
+    // 21h à meia-noite já é o dia seguinte, e a tela recusava um dia que a
+    // API aceita.
+    const mes = String(d.getMonth() + 1).padStart(2, '0');
+    const dia = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${mes}-${dia}`;
   }
 
   ngOnInit(): void {
@@ -289,44 +349,59 @@ export class ClientePerfilComponent implements OnInit {
   voltar(): void { this.router.navigate(['/clientes']); }
   alternarForm(): void { this.mostrarForm.update((v) => !v); }
 
+  private parcelamentoVazio() {
+    return { valor: '', num_parcelas: 1, data_primeira_parcela: '' };
+  }
+
+  /** Máscara do valor: sempre com as duas casas depois da vírgula. */
+  mascararValor(evento: Event): string {
+    return aplicarMascara(evento, mascararDinheiro);
+  }
+
+  /**
+   * Confere o parcelamento antes de mandar, no cadastro e na edição. Devolve
+   * o aviso para a pessoa, ou null quando está tudo certo.
+   *
+   * A API confere de novo. Aqui é só para a pessoa não esperar a viagem até
+   * o servidor para descobrir que errou um campo.
+   */
+  conferirParcelamento(dados: { valor: string; num_parcelas: number; data_primeira_parcela: string }):
+      string | null {
+    const valor = textoParaValor(dados.valor);
+    if (!valor || valor < 1) return 'Informe um valor de pelo menos R$ 1,00.';
+    if (valor > this.VALOR_MAXIMO) return 'O valor passa do máximo de R$ 1.000.000,00.';
+    if (!dados.num_parcelas || dados.num_parcelas < 1 || dados.num_parcelas > 60) {
+      return 'O número de parcelas vai de 1 a 60.';
+    }
+    if (!dados.data_primeira_parcela) return 'Informe a data da 1ª parcela.';
+    if (dados.data_primeira_parcela < this.dataMinima || dados.data_primeira_parcela > this.dataMaxima) {
+      return 'A data precisa ficar entre um ano atrás e cinco anos à frente.';
+    }
+    return null;
+  }
+
   /** Desiste da venda: limpa o que foi digitado e fecha o formulário. */
   cancelarVenda(): void {
-    this.nova = { valor_total: null, num_parcelas: 1, data_primeira_parcela: '' };
+    this.nova = this.parcelamentoVazio();
     this.mostrarForm.set(false);
   }
 
   salvarVenda(): void {
-    if (!this.nova.valor_total || this.nova.valor_total < 1) {
-      this.snack.open('Informe um valor de pelo menos R$ 1,00.', 'OK', { duration: 3000 }); return;
-    }
-    // O "max" do campo não impede digitar: ele só marca como inválido, e o
-    // site mandava assim mesmo. Quem barra de verdade é esta conferência.
-    if (this.nova.valor_total > this.VALOR_MAXIMO) {
-      this.snack.open('O valor passa do máximo de R$ 1.000.000,00.', 'OK', { duration: 4000 });
-      return;
-    }
-    if (!this.nova.num_parcelas || this.nova.num_parcelas < 1 || this.nova.num_parcelas > 60) {
-      this.snack.open('O número de parcelas vai de 1 a 60.', 'OK', { duration: 3000 }); return;
-    }
-    if (!this.nova.data_primeira_parcela) {
-      this.snack.open('Informe a data da 1ª parcela.', 'OK', { duration: 3000 }); return;
-    }
-    if (this.nova.data_primeira_parcela < this.dataMinima
-        || this.nova.data_primeira_parcela > this.dataMaxima) {
-      this.snack.open('A data precisa ficar entre um ano atrás e cinco anos à frente.',
-                      'OK', { duration: 4000 });
+    const aviso = this.conferirParcelamento(this.nova);
+    if (aviso) {
+      this.snack.open(aviso, 'OK', { duration: 4000 });
       return;
     }
     this.salvando.set(true);
     this.service.registrarVenda({
       cliente_id: this.clienteId,
-      valor_total: this.nova.valor_total,
+      valor_total: textoParaValor(this.nova.valor) ?? 0,
       num_parcelas: this.nova.num_parcelas,
       data_primeira_parcela: this.nova.data_primeira_parcela,
     }).subscribe({
       next: () => {
         this.snack.open('Venda registrada', 'OK', { duration: 3000 });
-        this.nova = { valor_total: null, num_parcelas: 1, data_primeira_parcela: '' };
+        this.nova = this.parcelamentoVazio();
         this.mostrarForm.set(false); this.salvando.set(false);
         this.carregar();
       },
@@ -334,6 +409,72 @@ export class ClientePerfilComponent implements OnInit {
         this.salvando.set(false);
         if (bloqueadoPorAssinatura(erro)) return;
         this.snack.open('A venda não foi registrada. Confira os valores e tente de novo.', 'OK', { duration: 4000 });
+      },
+    });
+  }
+
+  /** Editar só enquanto nenhuma parcela foi paga. A API recusa do mesmo jeito. */
+  podeEditar(venda: Venda): boolean {
+    return venda.status === 'ativa'
+      && venda.parcelas.every((p) => p.status !== 'paga' && p.status !== 'aguardando_confirmacao');
+  }
+
+  abrirEdicaoVenda(venda: Venda): void {
+    this.edicaoVenda = {
+      valor: valorParaTexto(venda.valor_total),
+      num_parcelas: venda.num_parcelas,
+      data_primeira_parcela: venda.data_primeira_parcela,
+    };
+    this.vendaEmEdicao.set(venda.id);
+  }
+
+  cancelarEdicaoVenda(): void { this.vendaEmEdicao.set(null); }
+
+  salvarEdicaoVenda(vendaId: string): void {
+    const aviso = this.conferirParcelamento(this.edicaoVenda);
+    if (aviso) {
+      this.snack.open(aviso, 'OK', { duration: 4000 });
+      return;
+    }
+    this.salvando.set(true);
+    this.service.editarVenda(vendaId, {
+      valor_total: textoParaValor(this.edicaoVenda.valor) ?? 0,
+      num_parcelas: this.edicaoVenda.num_parcelas,
+      data_primeira_parcela: this.edicaoVenda.data_primeira_parcela,
+    }).subscribe({
+      next: () => {
+        this.snack.open('Venda atualizada. As parcelas foram calculadas de novo.', 'OK', { duration: 4000 });
+        this.vendaEmEdicao.set(null);
+        this.salvando.set(false);
+        this.carregar();
+      },
+      error: (erro) => {
+        this.salvando.set(false);
+        if (bloqueadoPorAssinatura(erro)) return;
+        this.snack.open(motivoDoErro(erro, 'A venda não foi alterada. Confira os valores e tente de novo.'),
+                        'OK', { duration: 5000 });
+      },
+    });
+  }
+
+  /** Liga ou desliga a cobrança automática só deste cliente. */
+  alterarCobrancaAutomatica(ligada: boolean): void {
+    this.salvando.set(true);
+    this.clientes.editar(this.clienteId, { envio_auto_ativo: ligada }).subscribe({
+      next: () => {
+        this.salvando.set(false);
+        this.snack.open(ligada
+          ? 'Cobrança automática ligada para este cliente.'
+          : 'Cobrança automática desligada para este cliente. O botão "Cobrar" continua funcionando.',
+          'OK', { duration: 4000 });
+        this.carregar();
+      },
+      error: (erro) => {
+        this.salvando.set(false);
+        // Recarrega para a chave voltar a mostrar o que está gravado.
+        this.carregar();
+        if (bloqueadoPorAssinatura(erro)) return;
+        this.snack.open('A mudança não foi salva. Tente de novo.', 'OK', { duration: 4000 });
       },
     });
   }
@@ -351,9 +492,13 @@ export class ClientePerfilComponent implements OnInit {
   cobrar(parcelaId: string): void {
     this.cobrando.set(true);
     this.cobrancas.dispararManual(parcelaId).subscribe({
-      next: () => {
+      next: (log) => {
         this.cobrando.set(false);
-        this.snack.open("Cobrança enviada pelo WhatsApp", "OK", { duration: 3000 });
+        // No simulador nada sai de verdade: dizer "enviada" enganava.
+        const texto = log.simulada
+          ? 'Modo simulador: a cobrança foi registrada, mas não foi enviada pelo WhatsApp.'
+          : 'Cobrança enviada pelo WhatsApp';
+        this.snack.open(texto, 'OK', { duration: 4000 });
       },
       error: (erro) => {
         this.cobrando.set(false);

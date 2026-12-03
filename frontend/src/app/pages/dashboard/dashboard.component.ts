@@ -107,7 +107,10 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
   `,
   styles: [`
     .pagina { max-width: 820px; margin: 0 auto; padding: 16px; }
-    .cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    /* O espaço embaixo separa o "Exportar PDF" dos cartões. No celular o botão
+       desce para a linha de baixo, e sem ele encostava no primeiro cartão. */
+    .cabecalho { display: flex; align-items: center; justify-content: space-between;
+                 gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
     .cabecalho h2 { margin: 0; }
     .centro { display: flex; justify-content: center; padding: 32px; }
     /* Quatro caixas de peso igual dizem que os quatro números importam igual.

@@ -67,27 +67,38 @@ class TestBomPagador:
 
 
 class TestInadimplente:
-    def test_mais_de_30_por_cento_em_atraso(self):
-        """2 de 5 = 40% em atraso."""
-        parcelas = [paga_em_dia() for _ in range(3)] + [paga_com_atraso(5), paga_com_atraso(7)]
+    """Inadimplente é quem tem parcela vencida sem pagamento: a mesma conta do Painel."""
+
+    def test_uma_parcela_vencida_em_aberto_ja_basta(self):
+        """Mesmo com o resto em dia, a parcela vencida e não paga marca inadimplência."""
+        parcelas = [paga_em_dia() for _ in range(20)] + [aberta_vencida(1)]
         r = classificar(parcelas, HOJE)
         assert r.categoria == "inadimplente"
 
-    def test_parcela_em_aberto_ha_mais_de_60_dias(self):
-        """Mesmo com o resto em dia, uma parcela muito antiga marca inadimplência."""
-        parcelas = [paga_em_dia() for _ in range(20)] + [aberta_vencida(61)]
+    def test_parcela_que_vence_hoje_ainda_nao_conta(self):
+        """Quem vence hoje tem o dia todo para pagar (mesma regra do status da parcela)."""
+        parcelas = [paga_em_dia() for _ in range(5)] + [aberta_vencida(0)]
         r = classificar(parcelas, HOJE)
-        assert r.categoria == "inadimplente"
-
-    def test_exatamente_60_dias_ainda_nao_e_inadimplente_por_esse_criterio(self):
-        parcelas = [paga_em_dia() for _ in range(20)] + [aberta_vencida(60)]
-        r = classificar(parcelas, HOJE)
-        assert r.categoria != "inadimplente"
+        assert r.categoria == "bom"
 
     def test_todas_em_atraso(self):
         r = classificar([aberta_vencida(10), aberta_vencida(20)], HOJE)
         assert r.categoria == "inadimplente"
         assert r.percentual_em_dia == 0.0
+
+    def test_quem_pagou_tudo_com_atraso_nao_e_inadimplente(self):
+        """O caso que motivou a mudança: tudo pago, mas fora do prazo. Não deve nada."""
+        parcelas = [paga_com_atraso(60, dias_antes=90), paga_com_atraso(30, dias_antes=60),
+                    paga_com_atraso(5, dias_antes=30)]
+        r = classificar(parcelas, HOJE)
+        assert r.categoria == "regular"
+        assert r.percentual_em_dia == 0.0
+
+    def test_muitos_atrasos_pagos_nao_tornam_inadimplente(self):
+        """2 de 5 pagas com atraso: costuma atrasar (regular), mas não deve nada."""
+        parcelas = [paga_em_dia() for _ in range(3)] + [paga_com_atraso(5), paga_com_atraso(7)]
+        r = classificar(parcelas, HOJE)
+        assert r.categoria == "regular"
 
 
 class TestPagadorRegular:

@@ -138,6 +138,46 @@ class VendasService:
 
         return parcela
 
+    def editar_venda(
+        self, vendedor_id: uuid.UUID, venda_id: uuid.UUID,
+        valor_total: float, num_parcelas: int, data_primeira: date,
+    ) -> Venda:
+        """Refaz o parcelamento de uma venda que ainda não teve pagamento.
+
+        Com parcela paga ou aguardando conferência, recusa: mudar o valor
+        apagaria um pagamento já registrado. Nesse caso o caminho é cancelar e
+        lançar de novo.
+
+        As parcelas que continuam são atualizadas no lugar, e o histórico de
+        cobranças delas fica. As que sobram são apagadas.
+        """
+        venda = self.vendas.buscar_por_id(vendedor_id, venda_id)
+        if not venda:
+            raise VendaNaoEncontradaError()
+        if venda.status == "cancelada":
+            raise OperacaoInvalidaError("Esta venda foi cancelada. Não dá para editar.")
+        if any(p.data_pagamento is not None or p.aguardando_confirmacao for p in venda.parcelas):
+            raise OperacaoInvalidaError(
+                "Esta venda já tem parcela paga ou aguardando conferência. "
+                "Para mudar, cancele e lance de novo."
+            )
+
+        valores = _dividir_valor(valor_total, num_parcelas)
+        atuais = sorted(venda.parcelas, key=lambda p: p.numero_parcela)
+        for i in range(num_parcelas):
+            vencimento = _somar_meses(data_primeira, i)
+            if i < len(atuais):
+                atuais[i].valor = valores[i]
+                atuais[i].data_vencimento = vencimento
+            else:
+                venda.parcelas.append(Parcela(
+                    numero_parcela=i + 1, valor=valores[i], data_vencimento=vencimento,
+                ))
+        venda.valor_total = Decimal(str(round(valor_total, 2)))
+        venda.num_parcelas = num_parcelas
+        venda.data_primeira_parcela = data_primeira
+        return self.vendas.salvar_edicao(venda, removidas=atuais[num_parcelas:])
+
     def cancelar_venda(self, vendedor_id: uuid.UUID, venda_id: uuid.UUID) -> Venda:
         """Cancela uma venda (RF16)."""
         venda = self.vendas.buscar_por_id(vendedor_id, venda_id)
@@ -168,6 +208,7 @@ class VendasService:
             "whatsapp_numero": cliente.whatsapp_numero,
             "cpf": cliente.cpf,
             "endereco": cliente.endereco,
+            "envio_auto_ativo": cliente.envio_auto_ativo,
             "saldo_devedor": float(saldo),
             "vendas": [venda_para_dict(v) for v in vendas],
         }

@@ -11,6 +11,8 @@ export interface CobrancaLog {
   tipo: string;
   conteudo: string;
   status: string;
+  /** Saiu pelo simulador: registrada, mas não chegou a ninguém. */
+  simulada?: boolean;
   criado_em: string;
 }
 

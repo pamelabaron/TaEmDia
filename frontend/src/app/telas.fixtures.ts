@@ -64,6 +64,11 @@ const CONFIGURACAO = {
   whatsapp_resumo: '5547999990000',
 };
 
+/** Os três tipos de mensagem, que a tela de cobrança automática liga e desliga. */
+const MENSAGENS = ['lembrete', 'vencimento', 'atraso'].map((tipo, i) => ({
+  id: `t${i + 1}`, tipo, titulo: tipo, corpo: 'Olá {nome_cliente}!', is_padrao: true, ativo: true,
+}));
+
 export const TELAS: TelaDeTeste[] = [
   {
     nome: 'Painel',
@@ -163,8 +168,8 @@ export const TELAS: TelaDeTeste[] = [
     nome: 'Cobrança automática',
     componente: ConfigCobrancaComponent,
     eFormulario: true,
-    cheia: [['/configuracoes', { ...CONFIGURACAO }]],
-    vazia: [['/configuracoes', { ...CONFIGURACAO }]],
+    cheia: [['/configuracoes', { ...CONFIGURACAO }], ['/templates', MENSAGENS]],
+    vazia: [['/configuracoes', { ...CONFIGURACAO }], ['/templates', MENSAGENS]],
   },
   {
     nome: 'Resumo diário',

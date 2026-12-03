@@ -27,10 +27,18 @@ describe('ConfigCobrancaComponent', () => {
     whatsapp_resumo: null,
   };
 
+  // Fora de ordem de propósito: a tela mostra na ordem da vida da parcela.
+  const MENSAGENS = [
+    { id: 't3', tipo: 'atraso', titulo: 'Atraso', corpo: '', is_padrao: true, ativo: true },
+    { id: 't1', tipo: 'lembrete', titulo: 'Lembrete', corpo: '', is_padrao: true, ativo: true },
+    { id: 't2', tipo: 'vencimento', titulo: 'Vencimento', corpo: '', is_padrao: true, ativo: false },
+  ];
+
   function abrir() {
     const fixture = TestBed.createComponent(ConfigCobrancaComponent);
     fixture.detectChanges();
     http.expectOne((r) => r.url.endsWith('/configuracoes')).flush({ ...VINDO_DO_SERVIDOR });
+    http.expectOne((r) => r.url.endsWith('/templates')).flush(MENSAGENS.map((m) => ({ ...m })));
     return fixture.componentInstance;
   }
 
@@ -125,5 +133,48 @@ describe('ConfigCobrancaComponent', () => {
       .flush({ detail: 'assinatura' }, { status: 402, statusText: 'Payment Required' });
 
     expect(c.salvando()).toBeFalse();
+  });
+
+  it('mostra os três tipos na ordem da parcela: lembrete, dia, atraso', () => {
+    const c = abrir();
+    expect(c.mensagens.map((m) => m.tipo)).toEqual(['lembrete', 'vencimento', 'atraso']);
+    expect(c.mensagens.map((m) => m.ativo)).toEqual([true, false, true]);
+  });
+
+  it('desligar um tipo acende os botões, e Cancelar volta como estava', () => {
+    const c = abrir();
+    c.mensagens[2].ativo = false;
+    expect(c.mudou()).toBeTrue();
+    c.cancelar();
+    expect(c.mensagens[2].ativo).toBeTrue();
+    expect(c.mudou()).toBeFalse();
+  });
+
+  it('salvar só a chave de um tipo não mexe na configuração', () => {
+    const c = abrir();
+    c.mensagens[2].ativo = false;
+
+    c.salvar();
+
+    http.expectNone((r) => r.method === 'PATCH' && r.url.endsWith('/configuracoes'));
+    const req = http.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/templates/t3'));
+    expect(req.request.body).toEqual({ ativo: false });
+    req.flush({ ...MENSAGENS[0], ativo: false });
+    expect(c.mudou()).toBeFalse();
+    expect(c.salvando()).toBeFalse();
+  });
+
+  it('mudando os dois, salva a configuração e o tipo', () => {
+    const c = abrir();
+    c.config!.envio_auto_global = false;
+    c.mensagens[1].ativo = true;
+
+    c.salvar();
+
+    http.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/configuracoes'))
+      .flush({ ...VINDO_DO_SERVIDOR, envio_auto_global: false });
+    http.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/templates/t2'))
+      .flush({ ...MENSAGENS[2], ativo: true });
+    expect(c.mudou()).toBeFalse();
   });
 });

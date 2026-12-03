@@ -12,6 +12,9 @@ from apscheduler.triggers.cron import CronTrigger
 
 from app.db.session import SessionLocal
 from app.modules.agente.service import AgenteService
+from app.modules.assinatura.deps import eh_administrador
+from app.modules.assinatura.repository import AssinaturaRepository
+from app.modules.assinatura.service import AssinaturaService
 from app.modules.cobrancas.regras import agora_brasilia, dentro_horario_comercial
 from app.modules.cobrancas.repository import (
     CobrancaLogRepository,
@@ -41,6 +44,17 @@ def _vendedores_ativos(db):
             .all())
 
 
+def _pode_cobrar(db, vendedor_id) -> bool:
+    """Assinatura em dia, ou administração. A mesma regra do "Cobrar agora".
+
+    Sem isto, o "Cobrar agora" respondia 402 para quem estava vencido, mas o
+    robô continuava cobrando os clientes dele de hora em hora.
+    """
+    if eh_administrador(db, vendedor_id):
+        return True
+    return AssinaturaService(AssinaturaRepository(db)).pode_escrever(vendedor_id)
+
+
 def job_varredura_cobrancas() -> None:
     """Varre as parcelas e envia as cobranças automáticas de cada vendedor."""
     if not dentro_horario_comercial():
@@ -51,6 +65,8 @@ def job_varredura_cobrancas() -> None:
         for vendedor in _vendedores_ativos(db):
             config = config_service.obter(vendedor.id)
             if not config.envio_auto_global:
+                continue
+            if not _pode_cobrar(db, vendedor.id):
                 continue
             # Cada vendedor cobra pelo próprio WhatsApp (um número por vendedor).
             servico = CobrancaService(

@@ -30,9 +30,8 @@ def _mesmo_dia_em(dia: date, ano: int) -> date:
         return dia.replace(year=ano, day=28)
 
 
-class VendaCreate(BaseModel):
-    """Dados para registrar uma venda parcelada (RF09)."""
-    cliente_id: uuid.UUID
+class DadosDoParcelamento(BaseModel):
+    """O que define o parcelamento. É igual no cadastro e na edição da venda."""
     valor_total: float = Field(
         gt=0, le=VALOR_MAXIMO_DA_VENDA,
         description=f"Valor total, de R$ 0,01 a R$ {VALOR_MAXIMO_DA_VENDA:,.0f} (RN06).",
@@ -52,6 +51,18 @@ class VendaCreate(BaseModel):
                 f"A data precisa ficar entre {primeira:%d/%m/%Y} e {ultima:%d/%m/%Y}."
             )
         return valor
+
+
+class VendaCreate(DadosDoParcelamento):
+    """Dados para registrar uma venda parcelada (RF09)."""
+    cliente_id: uuid.UUID
+
+
+class VendaUpdate(DadosDoParcelamento):
+    """Nova forma de parcelar uma venda que ainda não teve pagamento.
+
+    O cliente não entra: a venda continua sendo de quem comprou.
+    """
 
 
 class ParcelaOut(BaseModel):
@@ -85,6 +96,8 @@ class PerfilClienteOut(BaseModel):
     whatsapp_numero: str
     cpf: str | None
     endereco: str | None
+    #: Desligado, o robô não cobra este cliente sozinho (o "Cobrar agora" vale).
+    envio_auto_ativo: bool = True
     saldo_devedor: float
     vendas: list[VendaOut]
 

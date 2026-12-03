@@ -13,6 +13,9 @@ class CobrancaLogOut(BaseModel):
     tipo: str
     conteudo: str
     status: str
+    #: Saiu pelo simulador: foi registrada, mas não chegou a ninguém. A tela
+    #: mostra "Simulada" no lugar de "Enviada".
+    simulada: bool = False
     criado_em: datetime
 
 

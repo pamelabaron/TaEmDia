@@ -182,3 +182,36 @@ def test_situacao_do_whatsapp_vale_com_assinatura_vencida(cliente_http, cabecalh
 
 def test_situacao_do_whatsapp_exige_login(cliente_http):
     assert cliente_http.get("/whatsapp/conectado").status_code == 401
+
+
+def test_mensagem_do_simulador_vem_marcada_como_simulada(cliente_http, cabecalho_auth, vendedor, db):
+    """Sem WhatsApp de verdade, o simulador devolve "deu certo". A tela mostrava
+    "Enviada" para mensagens que não chegaram a ninguém."""
+    from app.modules.cobrancas.models import CobrancaLog
+
+    db.add(CobrancaLog(vendedor_id=vendedor.id, tipo="atraso", conteudo="pelo simulador",
+                       status="enviado", detalhe="simulado"))
+    db.add(CobrancaLog(vendedor_id=vendedor.id, tipo="atraso", conteudo="pelo WhatsApp",
+                       status="enviado", detalhe="201"))
+    db.commit()
+
+    logs = cliente_http.get("/cobrancas?periodo=hoje", headers=cabecalho_auth).json()
+    simulada = {log["conteudo"]: log["simulada"] for log in logs}
+    assert simulada == {"pelo simulador": True, "pelo WhatsApp": False}
+
+
+def test_cobrar_agora_no_simulador_avisa_que_foi_simulada(cliente_http, cabecalho_auth):
+    """Sem a chave da Evolution, o "Cobrar agora" passa pelo simulador. A resposta
+    diz isso, para a tela não anunciar "enviada pelo WhatsApp"."""
+    from app.modules.cobrancas.regras import hoje_brasilia
+
+    cliente = cliente_http.post("/clientes", json={"nome": "Ana", "whatsapp_numero": "5547999990001"},
+                                headers=cabecalho_auth).json()
+    venda = cliente_http.post("/vendas", json={
+        "cliente_id": cliente["id"], "valor_total": 100, "num_parcelas": 1,
+        "data_primeira_parcela": str(hoje_brasilia()),
+    }, headers=cabecalho_auth).json()
+
+    r = cliente_http.post(f"/cobrancas/{venda['parcelas'][0]['id']}/disparar", headers=cabecalho_auth)
+    assert r.status_code == 200
+    assert r.json()["simulada"] is True
