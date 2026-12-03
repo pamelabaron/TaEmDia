@@ -21,6 +21,7 @@ import './core/api.config';
 import './core/assinatura-necessaria.dialog';
 import './core/assinatura.service';
 import './core/auth.guard';
+import './core/aviso-whatsapp.component';
 import './core/auth.interceptor';
 import './core/auth.service';
 import './core/clientes.service';

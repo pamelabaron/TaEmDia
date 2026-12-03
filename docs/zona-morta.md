@@ -28,6 +28,8 @@ Vale consultar antes de mexer na área correspondente.
 | Luz ou brilho que sangra para fora do container (`inset` negativo) alarga o documento e a página rola para os lados | Recortar na raiz da página com `overflow-x: clip`. **Não usar `hidden`**: ele cria área de rolagem própria e o cabeçalho `sticky` para de grudar |
 | Valor calculado (`computed`) que lê um campo comum não recalcula quando o campo muda. A busca de clientes não filtrava nada | O que entra num `computed` precisa ser `signal` |
 | Constante declarada entre o `@Component` e a classe quebra a compilação | Declarar antes do decorador |
+| `color: var(--perigo)` num botão do Material não pega: o "Excluir" e o "Excluir minha conta" saíram brancos. O Material pinta texto e borda por variáveis próprias | Usar `--mdc-text-button-label-text-color` (mat-button) ou `--mdc-outlined-button-label-text-color` e `--mdc-outlined-button-outline-color` (mat-stroked-button), e medir a cor com `getComputedStyle` |
+| Depois de rodar a suíte do frontend, o `ng serve` ficou servindo dependências pela metade: a tela não montava e o console só mostrava 404 | `docker compose up -d --force-recreate frontend` e esperar o "Local:" no log antes de conferir |
 
 Vale usar a favor: **estilos globais no `styles.scss` alcançam classes de
 componente**. Foi assim que os alvos de toque de todas as telas foram

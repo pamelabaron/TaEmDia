@@ -165,3 +165,20 @@ class TestApiCobrancas:
     def test_parcela_inexistente_retorna_404(self, cliente_http, cabecalho_auth):
         resp = cliente_http.post(f"/cobrancas/{uuid.uuid4()}/disparar", headers=cabecalho_auth)
         assert resp.status_code == 404
+
+
+def test_situacao_do_whatsapp_para_o_painel(cliente_http, cabecalho_auth):
+    """RF28: o painel pergunta se o WhatsApp está conectado."""
+    r = cliente_http.get("/whatsapp/conectado", headers=cabecalho_auth)
+    assert r.status_code == 200
+    assert r.json() == {"situacao": "simulador"}
+
+
+def test_situacao_do_whatsapp_vale_com_assinatura_vencida(cliente_http, cabecalho_vencido):
+    """Ler é sempre liberado: quem deixou vencer também precisa saber que as
+    cobranças pararam."""
+    assert cliente_http.get("/whatsapp/conectado", headers=cabecalho_vencido).status_code == 200
+
+
+def test_situacao_do_whatsapp_exige_login(cliente_http):
+    assert cliente_http.get("/whatsapp/conectado").status_code == 401

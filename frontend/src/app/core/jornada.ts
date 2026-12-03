@@ -48,7 +48,7 @@ export interface Sessao {
 export const PAUSA_DE_SESSAO_MIN = 30;
 
 /** Chamadas que a tela faz sozinha, sem a pessoa pedir. Não são ação dela. */
-const RUIDO = new Set(['GET /auth/me', 'GET /assinatura', 'POST /web-vitals', 'GET /health']);
+const RUIDO = new Set(['GET /auth/me', 'GET /assinatura', 'POST /web-vitals', 'GET /health', 'GET /whatsapp/conectado']);
 
 const DICIONARIO: Record<string, Acao> = {
   'GET /auth/google/login': { frase: 'Começou a entrar com o Google', area: 'Entrada', tipo: 'navegacao', mapeada: true },
@@ -72,12 +72,16 @@ const DICIONARIO: Record<string, Acao> = {
   'GET /templates/variaveis': { frase: 'Viu as variáveis das mensagens', area: 'Mensagens', tipo: 'navegacao', mapeada: true },
   'POST /templates/preview': { frase: 'Pré-visualizou uma mensagem', area: 'Mensagens', tipo: 'navegacao', mapeada: true },
   'PATCH /templates/{template_id}': { frase: 'Editou uma mensagem', area: 'Mensagens', tipo: 'escrita', mapeada: true },
+  'POST /templates': { frase: 'Criou um texto de mensagem', area: 'Mensagens', tipo: 'escrita', mapeada: true },
+  'POST /templates/{template_id}/usar': { frase: 'Trocou o texto em uso', area: 'Mensagens', tipo: 'escrita', mapeada: true },
+  'DELETE /templates/{template_id}': { frase: 'Excluiu um texto de mensagem', area: 'Mensagens', tipo: 'sensivel', mapeada: true },
   'GET /configuracoes': { frase: 'Abriu as configurações', area: 'Configurações', tipo: 'navegacao', mapeada: true },
   'PATCH /configuracoes': { frase: 'Mudou as configurações', area: 'Configurações', tipo: 'escrita', mapeada: true },
   'GET /cobrancas': { frase: 'Abriu o histórico de cobranças', area: 'Cobranças', tipo: 'navegacao', mapeada: true },
   'POST /cobrancas/{parcela_id}/disparar': { frase: 'Cobrou um cliente na hora', area: 'Cobranças', tipo: 'escrita', mapeada: true },
   'GET /whatsapp/status': { frase: 'Abriu a tela do WhatsApp', area: 'WhatsApp', tipo: 'navegacao', mapeada: true },
   'POST /whatsapp/desconectar': { frase: 'Desconectou o WhatsApp', area: 'WhatsApp', tipo: 'sensivel', mapeada: true },
+  'DELETE /auth/me': { frase: 'Excluiu a própria conta', area: 'Conta', tipo: 'sensivel', mapeada: true },
   'POST /assinatura/comprovante': { frase: 'Enviou um comprovante de pagamento', area: 'Assinatura', tipo: 'escrita', mapeada: true },
   'GET /admin/comprovantes': { frase: 'Abriu a fila de comprovantes', area: 'Administração', tipo: 'navegacao', mapeada: true },
   'GET /admin/comprovantes/{pagamento_id}/arquivo': { frase: 'Abriu um comprovante', area: 'Administração', tipo: 'navegacao', mapeada: true },

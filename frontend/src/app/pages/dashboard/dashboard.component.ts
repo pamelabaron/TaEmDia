@@ -9,6 +9,7 @@ import { Dashboard, DashboardService } from '../../core/dashboard.service';
 import { EsqueletoComponent } from '../../core/esqueleto.component';
 import { EstadoErroComponent } from '../../core/estado-erro.component';
 import { EstadoVazioComponent } from '../../core/estado-vazio.component';
+import { AvisoWhatsappComponent } from '../../core/aviso-whatsapp.component';
 import { formatarDinheiro } from '../../core/dinheiro';
 
 interface Barra { label: string; valor: number; altura: number; }
@@ -20,7 +21,7 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
   standalone: true,
   imports: [
     MatCardModule, MatIconModule, MatProgressSpinnerModule, MatButtonModule,
-    EsqueletoComponent, EstadoErroComponent, EstadoVazioComponent,
+    EsqueletoComponent, EstadoErroComponent, EstadoVazioComponent, AvisoWhatsappComponent,
   ],
   template: `
     <div class="pagina">
@@ -30,6 +31,9 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
           <mat-icon>picture_as_pdf</mat-icon> Exportar PDF
         </button>
       </div>
+
+      <!-- Fora dos estados de carga: vale mesmo sem venda nenhuma (RF28). -->
+      <app-aviso-whatsapp />
 
       @if (erro()) {
         <app-estado-erro

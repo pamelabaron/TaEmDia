@@ -140,3 +140,60 @@ class TestEvolutionStatus:
     def test_desconectar_nao_quebra_com_erro(self, monkeypatch):
         cliente = _instalar_cliente_falso(monkeypatch, {}, erro=httpx.ConnectError("sem rede"))
         cliente.desconectar()  # não deve levantar exceção
+
+
+class TestSituacaoSoLeitura:
+    """O painel pergunta "está conectado?" toda vez que abre (RF28). Essa
+    pergunta não pode criar conexão nem pedir QR Code, como a tela do WhatsApp
+    faz: só lê."""
+
+    def _cliente_que_anota(self, monkeypatch, estado_http, estado=None, erro=None):
+        chamadas = []
+
+        class ClienteFalso:
+            def __init__(self, *a, **kw):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def get(self, url="", **kw):
+                chamadas.append(("GET", url))
+                if erro is not None:
+                    raise erro
+                return RespostaFalsa(estado_http, {"instance": {"state": estado}})
+
+            def post(self, url="", **kw):
+                chamadas.append(("POST", url))
+                return RespostaFalsa(201)
+
+        monkeypatch.setattr(httpx, "Client", ClienteFalso)
+        return EvolutionWhatsAppClient("http://evolution:8080", "chave", "taemdia"), chamadas
+
+    def test_conectado(self, monkeypatch):
+        c, _ = self._cliente_que_anota(monkeypatch, 200, "open")
+        assert c.situacao() == "conectado"
+
+    def test_desconectado(self, monkeypatch):
+        c, _ = self._cliente_que_anota(monkeypatch, 200, "close")
+        assert c.situacao() == "desconectado"
+
+    def test_nunca_conectou_conta_como_desconectado(self, monkeypatch):
+        c, chamadas = self._cliente_que_anota(monkeypatch, 404)
+        assert c.situacao() == "desconectado"
+        # Só leu: não criou a conexão nem pediu QR Code.
+        assert chamadas == [("GET", "http://evolution:8080/instance/connectionState/taemdia")]
+
+    def test_servico_fora_do_ar_nao_acusa_desconexao(self, monkeypatch):
+        c, _ = self._cliente_que_anota(monkeypatch, 200, erro=httpx.ConnectError("caiu"))
+        assert c.situacao() == "indisponivel"
+
+    def test_erro_do_servico_nao_acusa_desconexao(self, monkeypatch):
+        c, _ = self._cliente_que_anota(monkeypatch, 500)
+        assert c.situacao() == "indisponivel"
+
+    def test_simulador(self):
+        assert SimuladorWhatsAppClient().situacao() == "simulador"

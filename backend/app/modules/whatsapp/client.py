@@ -51,6 +51,8 @@ class WhatsAppClient(Protocol):
 
     def desconectar(self) -> None: ...
 
+    def situacao(self) -> str: ...
+
 
 class SimuladorWhatsAppClient:
     """Implementação de teste: não envia nada de verdade, apenas registra no log.
@@ -77,6 +79,9 @@ class SimuladorWhatsAppClient:
 
     def desconectar(self) -> None:
         self.enviadas.clear()
+
+    def situacao(self) -> str:
+        return "simulador"
 
 
 class EvolutionWhatsAppClient:
@@ -135,6 +140,33 @@ class EvolutionWhatsAppClient:
                 conectado=False,
                 detalhe="O serviço do WhatsApp está indisponível. Tente de novo em instantes.",
             )
+
+    def situacao(self) -> str:
+        """"conectado", "desconectado" ou "indisponivel", só lendo (RF28).
+
+        Diferente de status(): não cria a conexão nem pede QR Code. O painel
+        pergunta isto toda vez que abre, e pedir QR Code a cada abertura
+        geraria códigos que ninguém lê. Conexão que nunca existiu (404) conta
+        como desconectada: as cobranças não estão saindo do mesmo jeito.
+        """
+        try:
+            with httpx.Client(timeout=5) as client:
+                resp = client.get(
+                    f"{self.base_url}/instance/connectionState/{self.instancia}",
+                    headers=self._headers,
+                )
+        except httpx.HTTPError as erro:
+            logger.warning("Serviço do WhatsApp sem resposta: %s", erro)
+            return "indisponivel"
+        if resp.status_code == 404:
+            return "desconectado"
+        if resp.status_code >= 300:
+            return "indisponivel"
+        try:
+            estado = (resp.json().get("instance") or {}).get("state", "")
+        except (ValueError, AttributeError):
+            return "indisponivel"
+        return "conectado" if estado == "open" else "desconectado"
 
     def _numero_conectado(self, client: httpx.Client) -> str | None:
         """O número que leu o QR Code, para a pessoa conferir que é o chip certo.

@@ -116,8 +116,13 @@ para os dias de teste valerem uma vez por e-mail.
 | tipo        | ENUM      | `lembrete`, `vencimento`, `atraso`                        |
 | titulo      | VARCHAR   |                                                           |
 | corpo       | TEXT      | variáveis: `{nome_cliente} {valor_parcela} {data_vencimento} {dias_atraso}` |
-| is_padrao   | BOOLEAN   | template pré-configurado                                  |
-| ativo       | BOOLEAN   |                                                           |
+| is_padrao   | BOOLEAN   | template pré-configurado (não pode ser excluído)          |
+| ativo       | BOOLEAN   | chave Ligada/Desligada do **tipo**: igual em todos os textos do tipo |
+| em_uso      | BOOLEAN   | o texto que a cobrança manda (RF21). Índice parcial único: um em uso por vendedor e tipo |
+
+Vários textos por tipo (RF21): a vendedora cria os dela e escolhe qual fica
+em uso. Só textos próprios e fora de uso podem ser excluídos, então o tipo
+nunca fica sem texto.
 
 ### cobranca_log
 | Coluna      | Tipo       | Regras                                              |

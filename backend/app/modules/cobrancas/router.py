@@ -106,6 +106,18 @@ def disparar_cobranca(
     )
 
 
+@router.get("/whatsapp/conectado")
+def situacao_whatsapp(vendedor_id: uuid.UUID = Depends(get_current_vendedor_id)) -> dict:
+    """O WhatsApp deste vendedor está conectado? Para o aviso do painel (RF28).
+
+    Só lê: não cria a conexão nem pede QR Code (isso é da tela do WhatsApp).
+    Sem trava de assinatura: quem deixou vencer também precisa saber que as
+    cobranças pararam. Responde "conectado", "desconectado", "indisponivel"
+    ou "simulador".
+    """
+    return {"situacao": get_whatsapp_client(vendedor_id).situacao()}
+
+
 @router.get("/whatsapp/status", response_model=StatusWhatsAppOut)
 def status_whatsapp(vendedor_id: uuid.UUID = Depends(exigir_assinatura_ativa)):
     """Estado do WhatsApp **deste vendedor**; traz o QR Code quando desconectado.

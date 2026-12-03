@@ -127,7 +127,11 @@ export class ExcluirContaDialog {
     }
     h3 { margin: 0; }
     p { color: var(--texto-suave); margin: var(--vao-apertado) 0 var(--vao-dentro); max-width: 60ch; }
-    .botao-perigo { color: var(--perigo); border-color: var(--perigo); }
+    /* O Material pinta texto e borda por variáveis próprias: "color" sozinho não pega. */
+    .botao-perigo {
+      --mdc-outlined-button-label-text-color: var(--perigo);
+      --mdc-outlined-button-outline-color: var(--perigo);
+    }
   `],
 })
 export class ExcluirContaComponent {
