@@ -30,17 +30,9 @@ jobs:
       DATABASE_URL: postgresql+psycopg://taemdia:taemdia@localhost:5432/taemdia
       JWT_SECRET: chave-de-teste-do-ci
       AGENDADOR_ATIVO: "false"
-      # Fica aqui, no env do job, e não dentro do passo que o usa. A condição
-      # `if` de um passo não enxerga o `env` declarado nesse mesmo passo: ela
-      # lê o do job. Com o token só no passo, a análise aparecia como
-      # `skipped` em toda execução, e continuaria assim depois de alguém
-      # configurar o segredo. Ver backend/tests/test_analise_estatica.py.
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0   # o SonarCloud precisa do histórico completo
 
       - name: Instalar Python
         uses: actions/setup-python@v5
@@ -63,17 +55,6 @@ jobs:
         with:
           name: cobertura
           path: backend/coverage.xml
-
-      # SonarQube Cloud (o antigo SonarCloud: a Sonar renomeou a família em
-      # outubro de 2024). O token vem do `env` do job, logo acima.
-      - name: Análise no SonarQube Cloud
-        # Só roda quando o token estiver configurado nos segredos do repositório.
-        if: ${{ env.SONAR_TOKEN != '' }}
-        # Versão presa por inteiro, e não só "@v8": a análise precisa dar o
-        # mesmo resultado daqui até a defesa. A v4, que estava aqui antes,
-        # avisava no próprio log que não tem mais suporte e contém falha de
-        # segurança, mas o aviso não reprova o passo e passava batido.
-        uses: SonarSource/sonarqube-scan-action@v8.3.0
 
   frontend:
     name: Frontend. Testes e build
@@ -109,3 +90,52 @@ jobs:
         with:
           name: cobertura-frontend
           path: frontend/coverage
+
+  # SonarQube Cloud (o antigo SonarCloud: a Sonar renomeou a família em
+  # outubro de 2024). Roda depois dos dois jobs, porque precisa dos DOIS
+  # relatórios de cobertura. Dentro do job do backend, o do frontend ainda
+  # não existia, e o Sonar contava toda linha de tela como sem teste.
+  analise:
+    name: Análise no SonarQube Cloud
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+
+    env:
+      # Fica aqui, no env do job, e não dentro do passo que o usa. A condição
+      # `if` de um passo não enxerga o `env` declarado nesse mesmo passo: ela
+      # lê o do job. Com o token só no passo, a análise aparecia como
+      # `skipped` em toda execução, e continuaria assim depois de alguém
+      # configurar o segredo. Ver backend/tests/test_analise_estatica.py.
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # o SonarCloud precisa do histórico completo
+
+      - name: Baixar a cobertura do backend
+        uses: actions/download-artifact@v4
+        with:
+          name: cobertura
+          path: backend
+
+      - name: Baixar a cobertura do frontend
+        uses: actions/download-artifact@v4
+        with:
+          name: cobertura-frontend
+          path: frontend/coverage
+
+      # O Karma escreve os caminhos a partir da pasta frontend ("SF:src/app/x.ts")
+      # ou absolutos, e o Sonar lê a partir da raiz do repositório. Sem este
+      # acerto ele não casa arquivo nenhum e a cobertura do frontend fica zero.
+      - name: Acertar os caminhos do relatório do frontend
+        run: sed -i -E -e 's#^SF:src/#SF:frontend/src/#' -e 's#^SF:.*/frontend/src/#SF:frontend/src/#' frontend/coverage/lcov.info
+
+      - name: Análise no SonarQube Cloud
+        # Só roda quando o token estiver configurado nos segredos do repositório.
+        if: ${{ env.SONAR_TOKEN != '' }}
+        # Versão presa por inteiro, e não só "@v8": a análise precisa dar o
+        # mesmo resultado daqui até a defesa. A v4, que estava aqui antes,
+        # avisava no próprio log que não tem mais suporte e contém falha de
+        # segurança, mas o aviso não reprova o passo e passava batido.
+        uses: SonarSource/sonarqube-scan-action@v8.3.0

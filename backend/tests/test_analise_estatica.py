@@ -30,7 +30,7 @@ CI = achar(".github", "workflows", "ci.yml")
 PROPRIEDADES = achar("sonar-project.properties")
 
 #: Nome do job que roda a análise. O passo do Sonar vive dentro dele.
-JOB = "backend:"
+JOB = "analise:"
 
 
 @pytest.fixture(scope="module")
@@ -185,3 +185,54 @@ def test_os_testes_nao_contam_como_codigo_de_producao(propriedades):
     assert "*.spec.ts" in exclusoes, (
         "Os testes do frontend não estão excluídos das fontes."
     )
+
+
+# --- a cobertura do frontend (portão de qualidade de 03/12/2026) ------------
+#
+# O Sonar analisa frontend/src, mas só recebia o relatório do backend. Toda
+# linha de tela contava como "sem teste", mesmo com 288 testes passando, e a
+# cobertura do código novo caiu para 70%, abaixo dos 80% do portão. O PR
+# ficou vermelho por um relatório que não chegava, não por falta de teste.
+
+def test_a_cobertura_do_frontend_chega_na_analise(propriedades):
+    assert propriedades.get("sonar.javascript.lcov.reportPaths") == "frontend/coverage/lcov.info", (
+        "O Sonar não recebe a cobertura do frontend: as telas contam como sem "
+        "teste e a cobertura do código novo despenca."
+    )
+
+
+def test_a_analise_roda_depois_dos_dois_jobs(ci):
+    """Dentro do job do backend, o relatório do frontend ainda não existe."""
+    bloco = _bloco_do_job(ci, JOB)
+    assert "sonarqube-scan-action" in bloco, f"O passo do Sonar não está no job {JOB}"
+    precisa = re.search(r"needs:\s*\[([^\]]*)\]", bloco)
+    assert precisa, "O job da análise não espera os outros jobs (falta `needs`)."
+    assert {"backend", "frontend"} <= {n.strip() for n in precisa.group(1).split(",")}
+
+
+def test_a_analise_baixa_os_dois_relatorios(ci):
+    bloco = _bloco_do_job(ci, JOB)
+    baixados = set(re.findall(r"download-artifact@\w+\s*\n\s*with:\s*\n\s*name:\s*([\w-]+)", bloco))
+    assert {"cobertura", "cobertura-frontend"} <= baixados, (
+        f"O job da análise baixa só {sorted(baixados)}; precisa dos dois relatórios."
+    )
+
+
+def test_os_caminhos_do_relatorio_do_frontend_sao_acertados(ci):
+    """O Karma escreve "SF:src/app/x.ts" (relativo à pasta frontend), e o Sonar
+    lê a partir da raiz do repositório. Sem o acerto, ele não casa nenhum
+    arquivo e a cobertura do frontend continua zero."""
+    bloco = _bloco_do_job(ci, JOB)
+    assert "SF:frontend/src/" in bloco, (
+        "Falta reescrever os caminhos do lcov para frontend/src/."
+    )
+
+
+def test_o_job_que_sobe_o_relatorio_do_frontend_continua_subindo(ci):
+    frontend = _bloco_do_job(ci, "frontend:")
+    assert "name: cobertura-frontend" in frontend
+
+
+def test_arquivos_de_apoio_dos_testes_nao_contam_como_codigo(propriedades):
+    """*.fixtures.ts só existe para os testes do frontend."""
+    assert "*.fixtures.ts" in propriedades.get("sonar.exclusions", "")

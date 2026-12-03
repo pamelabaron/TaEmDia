@@ -45,7 +45,12 @@ def test_o_login_manda_um_state_e_guarda_o_mesmo_no_cookie(cliente_http):
 
 
 def test_cada_login_tem_um_state_diferente(cliente_http):
-    assert _comecar_login(cliente_http) != _comecar_login(cliente_http)
+    # Dois logins seguidos, cada um guardado à parte: comparar as duas chamadas
+    # na mesma linha parece, para quem lê (e para o Sonar), comparar uma coisa
+    # com ela mesma.
+    primeiro = _comecar_login(cliente_http)
+    segundo = _comecar_login(cliente_http)
+    assert primeiro != segundo
 
 
 def test_retorno_do_mesmo_navegador_entra(cliente_http, google_falso):
