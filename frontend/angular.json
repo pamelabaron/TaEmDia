@@ -103,7 +103,8 @@
             ],
             "styles": [
               "src/styles.scss",
-              "src/painel-monitoramento.scss"
+              "src/painel-monitoramento.scss",
+              "src/testes-sem-movimento.scss"
             ],
             "scripts": []
           }

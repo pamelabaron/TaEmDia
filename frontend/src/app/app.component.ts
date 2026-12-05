@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonModule } from '@angular/material/button';
@@ -41,6 +41,9 @@ const CHAVE_ENCOLHIDA = 'taemdia_barra_encolhida';
   template: `
     @if (auth.logado()) {
       <div class="estrutura" [class.encolhida]="encolhida()">
+        <!-- Luzes que derivam devagar atrás das telas, como na página de
+             entrada. Decorativas: ficam fora do leitor de tela. -->
+        <div class="ambiente" aria-hidden="true"><span></span><span></span><span></span></div>
 
         <!-- ============================================ navegação lateral
              No computador a navegação fica na lateral: cabe ícone e rótulo
@@ -196,7 +199,34 @@ const CHAVE_ENCOLHIDA = 'taemdia_barra_encolhida';
     .estrutura { display: grid; grid-template-columns: 250px 1fr; min-height: 100dvh; }
     /* A largura é o único valor que muda ao encolher: tudo o mais reage a ela. */
     .estrutura.encolhida { grid-template-columns: 74px 1fr; }
+    /* ------------------------------------------------------------ ambiente */
+    .ambiente { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    .ambiente span {
+      position: absolute; display: block; border-radius: 50%;
+      filter: blur(90px); will-change: transform;
+    }
+    .ambiente span:nth-child(1) {
+      width: 38rem; height: 28rem; right: -8rem; top: -10rem;
+      background: rgba(149, 96, 232, 0.20);
+      animation: deriva-1 26s ease-in-out infinite alternate;
+    }
+    .ambiente span:nth-child(2) {
+      width: 30rem; height: 24rem; left: 18%; bottom: -12rem;
+      background: rgba(200, 107, 255, 0.12);
+      animation: deriva-2 33s ease-in-out infinite alternate;
+    }
+    .ambiente span:nth-child(3) {
+      width: 24rem; height: 20rem; left: 52%; top: 30%;
+      background: rgba(177, 132, 255, 0.08);
+      animation: deriva-3 41s ease-in-out infinite alternate;
+    }
+    @keyframes deriva-1 { to { transform: translate3d(-18%, 22%, 0) scale(1.15); } }
+    @keyframes deriva-2 { to { transform: translate3d(26%, -18%, 0) scale(0.9); } }
+    @keyframes deriva-3 { to { transform: translate3d(-30%, 16%, 0) scale(1.2); } }
+    @media (prefers-reduced-motion: reduce) { .ambiente span { animation: none; } }
+
     .conteudo {
+      position: relative; z-index: 1;
       /* Coluna 2 dita na mão: com a barra fora do fluxo (posição fixa), o
          conteúdo seria colocado na coluna 1 e ficaria por baixo dela. */
       grid-column: 2;
@@ -217,7 +247,7 @@ const CHAVE_ENCOLHIDA = 'taemdia_barra_encolhida';
          não depende de 100dvh, que em alguns navegadores devolve um valor
          diferente da altura visível e empurrava o bloco da pessoa para fora
          da tela. A coluna da grade continua reservando a largura. */
-      position: fixed; top: 0; left: 0; bottom: 0;
+      position: fixed; top: 0; left: 0; bottom: 0; z-index: 2;
       /* border-box para a largura incluir o espaçamento interno: sem isso a
          coluna media 274px e cobria um pedaço do conteúdo. */
       box-sizing: border-box; width: 250px; overflow: hidden;
@@ -247,7 +277,15 @@ const CHAVE_ENCOLHIDA = 'taemdia_barra_encolhida';
       font-weight: 600; font-size: 1.1rem; letter-spacing: -0.02em;
       min-width: 0;
     }
-    .marca mat-icon { color: var(--lima-400); flex-shrink: 0; }
+    /* O símbolo da marca respira: um brilho que vai e volta, devagar. */
+    .marca mat-icon {
+      color: var(--lima-400); flex-shrink: 0;
+      animation: respira 4.5s ease-in-out infinite;
+    }
+    @keyframes respira {
+      0%, 100% { filter: drop-shadow(0 0 0 rgba(201, 169, 255, 0)); }
+      50%      { filter: drop-shadow(0 0 8px rgba(201, 169, 255, 0.85)); }
+    }
 
     .encolher {
       display: flex; align-items: center; justify-content: center;
@@ -279,10 +317,29 @@ const CHAVE_ENCOLHIDA = 'taemdia_barra_encolhida';
       text-decoration: none;
       font-size: 0.86rem; font-weight: 500;
       border: 1px solid transparent;
-      transition: background-color 180ms ease, color 180ms ease;
+      transition: background-color 180ms ease, color 180ms ease, box-shadow 250ms ease;
       white-space: nowrap;
     }
-    .item mat-icon { font-size: 19px; width: 19px; height: 19px; flex-shrink: 0; }
+    .item mat-icon {
+      font-size: 19px; width: 19px; height: 19px; flex-shrink: 0;
+      transition: translate 250ms cubic-bezier(0.16, 1, 0.3, 1), color 180ms ease;
+    }
+    /* Os itens entram em sequência quando o sistema abre. */
+    @media (prefers-reduced-motion: no-preference) {
+      nav .item { animation: entra-menu 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+      nav .item:nth-child(2) { animation-delay: 40ms; }
+      nav .item:nth-child(3) { animation-delay: 80ms; }
+      nav .item:nth-child(4) { animation-delay: 120ms; }
+      nav .item:nth-child(5) { animation-delay: 160ms; }
+      nav .item:nth-child(6) { animation-delay: 200ms; }
+      nav .item:nth-child(7) { animation-delay: 240ms; }
+      nav .item:nth-child(8) { animation-delay: 280ms; }
+      nav .item:nth-child(9) { animation-delay: 320ms; }
+    }
+    @keyframes entra-menu {
+      from { opacity: 0; transform: translateX(-10px); }
+      to   { opacity: 1; transform: none; }
+    }
 
     /* Em tela sensível ao toque o alvo volta a 44px: dedo não tem a precisão
        do mouse, e é o tipo de ponteiro que decide isso, não a largura. */
@@ -292,15 +349,25 @@ const CHAVE_ENCOLHIDA = 'taemdia_barra_encolhida';
 
     @media (hover: hover) and (pointer: fine) {
       .item:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+      .item:hover mat-icon { translate: 2px 0; color: var(--lilas-300); }
     }
 
     /* O item atual: o lima marca onde você está. É o único lugar da lateral
        onde a cor cheia aparece, então não há dúvida sobre qual é. */
+    /* O item atual acende: degradê lilás, brilho embaixo e um ponto de luz
+       na ponta, que diz "você está aqui" sem precisar de tarja. */
     .item.ativo {
-      background: rgba(201, 169, 255, 0.14);
+      background: linear-gradient(90deg, rgba(201, 169, 255, 0.22), rgba(201, 169, 255, 0.06));
       border-color: rgba(201, 169, 255, 0.30);
       color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 24px -14px rgba(149, 96, 232, 0.9);
     }
+    .item.ativo::after {
+      content: ""; margin-left: auto; flex-shrink: 0;
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--lilas-300); box-shadow: 0 0 10px var(--lilas-400);
+    }
+    .encolhida .item.ativo::after { display: none; }
     .item.ativo mat-icon { color: var(--lima-400); }
 
     /* Encolhida: some o texto e o ícone vai para o centro. O nome reaparece
@@ -408,6 +475,19 @@ export class AppComponent implements OnInit {
   enviarMedida(medida: Medida): void {
     if (!this.auth.logado()) return;
     this.monitoramento.enviarWebVital(medida).subscribe({ error: () => undefined });
+  }
+
+  /**
+   * Leva a luz do cartão até o ponteiro. Só escreve duas variáveis no cartão
+   * sob o mouse; quem desenha a luz é o styles.scss.
+   */
+  @HostListener('document:pointermove', ['$event'])
+  acenderCartao(e: PointerEvent): void {
+    const alvo = (e.target as Element | null)?.closest?.('.mat-mdc-card') as HTMLElement | null;
+    if (!alvo) return;
+    const r = alvo.getBoundingClientRect();
+    alvo.style.setProperty('--mx', `${e.clientX - r.left}px`);
+    alvo.style.setProperty('--my', `${e.clientY - r.top}px`);
   }
 
   alternarBarra(): void {

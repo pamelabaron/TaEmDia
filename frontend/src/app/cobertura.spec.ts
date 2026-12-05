@@ -58,6 +58,7 @@ import './pages/configuracoes/whatsapp.component';
 import './pages/dashboard/dashboard.component';
 import './pages/legal/privacidade.component';
 import './pages/legal/termos.component';
+import './pages/login/carrossel.component';
 import './pages/login/login.component';
 import './pages/monitoramento/aba-erros.component';
 import './pages/monitoramento/aba-identidades.component';

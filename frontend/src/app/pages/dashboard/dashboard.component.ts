@@ -149,6 +149,19 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
         radial-gradient(14rem 8rem at 100% 0%, rgba(var(--tom-rgb), 0.13), transparent 70%);
     }
     .kpi > * { position: relative; }
+    /* Quando o painel abre, um brilho atravessa cada número, um depois do
+       outro: chama o olho para o que mudou desde a última visita. */
+    .kpi::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.10) 50%, transparent 70%);
+      transform: translateX(-130%);
+      animation: varre 1.3s cubic-bezier(0.16, 1, 0.3, 1) 0.6s both;
+    }
+    .kpi:nth-child(2)::after { animation-delay: 0.72s; }
+    .kpi:nth-child(3)::after { animation-delay: 0.84s; }
+    .kpi:nth-child(4)::after { animation-delay: 0.96s; }
+    @keyframes varre { to { transform: translateX(130%); } }
+    @media (prefers-reduced-motion: reduce) { .kpi::after { animation: none; display: none; } }
     .kpi .rotulo { font-size: 0.8rem; color: var(--texto-suave); letter-spacing: 0.01em; }
     .kpi .valor { font-size: 1.5rem; font-weight: 600; margin-top: 4px; color: var(--tom);
                   letter-spacing: -0.02em; }

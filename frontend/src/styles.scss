@@ -285,18 +285,23 @@ body {
   // vidro é mais fechado que no claro: translúcido demais e o texto perde o
   // contraste contra o que passa por trás.
   background-color: rgba(30, 23, 38, 0.82) !important;
-  background-image: linear-gradient(
-    158deg,
-    rgba(45, 35, 57, 0.92) 0%,
-    rgba(30, 23, 38, 0.86) 46%,
-    rgba(23, 17, 30, 0.88) 100%
-  ) !important;
+  // A primeira camada é a luz que segue o mouse: --mx e --my são escritas
+  // pelo AppComponent no cartão sob o ponteiro. Fora dele, fica longe.
+  background-image:
+    radial-gradient(380px circle at var(--mx, -600px) var(--my, -600px), rgba(201, 169, 255, 0.17), transparent 62%),
+    linear-gradient(
+      158deg,
+      rgba(45, 35, 57, 0.92) 0%,
+      rgba(30, 23, 38, 0.86) 46%,
+      rgba(23, 17, 30, 0.88) 100%
+    ) !important;
   backdrop-filter: blur(18px) saturate(140%);
   box-shadow:
     var(--luz-aresta),
     var(--elev-2) !important;
-  transition: box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1),
-              transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1),
+              translate 300ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 300ms ease;
 }
 
 // Sem backdrop-filter o vidro vira um cartão lavado: devolve a superfície cheia.
@@ -307,12 +312,17 @@ body {
 // Cartão que leva a algum lugar sobe ao passar o mouse. Só onde há mouse:
 // em tela de toque o :hover gruda depois do toque.
 @media (hover: hover) and (pointer: fine) {
-  .mat-mdc-card.clicavel:hover,
-  .mat-mdc-card:has(.clicavel:hover) {
+  // Todo cartão acende a borda e ganha um halo roxo ao receber o mouse.
+  .mat-mdc-card:hover {
+    border-color: rgba(201, 169, 255, 0.24);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.11),
-      var(--elev-3) !important;
+      var(--elev-3),
+      0 26px 60px -32px rgba(149, 96, 232, 0.55) !important;
   }
+  // O que leva a algum lugar também sobe. "translate", e não "transform":
+  // a animação de entrada ocupa o transform dos mesmos cartões.
+  .mat-mdc-card.clicavel:hover, .mat-mdc-card.kpi:hover { translate: 0 -3px; }
 }
 
 // Barra superior fixa: o conteúdo desliza por baixo dela. A transparência com
@@ -377,16 +387,26 @@ body {
     filter: saturate(108%);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      0 2px 4px rgba(15, 98, 52, 0.26),
-      0 12px 26px -8px rgba(15, 98, 52, 0.5) !important;
+      0 2px 4px rgba(0, 0, 0, 0.40),
+      0 14px 30px -10px rgba(149, 96, 232, 0.75) !important;
+  }
+}
+
+// O botão principal sobe um fio ao receber o mouse; o contornado acende.
+@media (hover: hover) and (pointer: fine) {
+  .mat-mdc-raised-button.mat-primary:hover,
+  .mat-mdc-unelevated-button.mat-primary:hover { translate: 0 -1px; }
+  .mat-mdc-outlined-button:hover {
+    border-color: rgba(201, 169, 255, 0.55) !important;
+    box-shadow: 0 0 0 3px rgba(201, 169, 255, 0.08), 0 10px 26px -14px rgba(149, 96, 232, 0.7);
   }
 }
 
 .mat-mdc-raised-button.mat-primary:active,
 .mat-mdc-unelevated-button.mat-primary:active {
   box-shadow:
-    inset 0 1px 2px rgba(15, 98, 52, 0.35),
-    0 1px 2px rgba(15, 98, 52, 0.2) !important;
+    inset 0 1px 2px rgba(15, 11, 20, 0.45),
+    0 1px 2px rgba(0, 0, 0, 0.30) !important;
 }
 
 // Campo de texto: o miolo afunda um fio em relação ao cartão. É o inverso da
@@ -685,4 +705,47 @@ input:-webkit-autofill:focus {
 // Em tela estreita os dois dividem a largura, Salvar por baixo do polegar.
 @media (max-width: 600px) {
   .acoes-form .mat-mdc-button-base { flex: 1 1 0; min-width: 0; }
+}
+
+// ============================================================================
+// Movimento das telas internas.
+//
+// Cada tela chega em camadas: o título, depois os blocos, um depois do outro,
+// saindo de um leve desfoque. Os cartões em grade (números do painel,
+// classificações do ranking, linhas de lista) chegam em sequência. Tudo fica
+// visível por padrão: a animação só existe para quem não pediu menos
+// movimento, e nos testes ela é desligada (testes-sem-movimento.scss).
+// ============================================================================
+@keyframes tela-chega {
+  from { opacity: 0; transform: translateY(14px); filter: blur(6px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main.conteudo > * > :is(.pagina, .pagina-config, .pagina-mon) > * {
+    animation: tela-chega 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @for $i from 1 through 8 {
+    main.conteudo > * > :is(.pagina, .pagina-config, .pagina-mon) > :nth-child(#{$i}) {
+      animation-delay: #{($i - 1) * 70}ms;
+    }
+  }
+
+  main.conteudo :is(.kpis, .cards, .lista) > * {
+    animation: tela-chega 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @for $i from 1 through 12 {
+    main.conteudo :is(.kpis, .cards, .lista) > :nth-child(#{$i}) {
+      animation-delay: #{140 + ($i - 1) * 55}ms;
+    }
+  }
+
+  // As barras do ranking se desenham da esquerda para a direita.
+  main.conteudo .barra-wrap {
+    animation: desenha-barra 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.35s both;
+  }
+}
+@keyframes desenha-barra {
+  from { clip-path: inset(0 100% 0 0 round 5px); }
+  to   { clip-path: inset(0 0 0 0 round 5px); }
 }
