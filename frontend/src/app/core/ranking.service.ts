@@ -10,6 +10,10 @@ export interface RankingCliente {
   percentual_em_dia: number;
   media_dias_atraso: number;
   total_avaliadas: number;
+  /** Pagas depois do vencimento, em % das avaliadas. */
+  percentual_pago_atrasado: number;
+  /** Vencidas e ainda sem pagamento, em % das avaliadas. */
+  percentual_vencido: number;
 }
 
 export interface Ranking {

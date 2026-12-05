@@ -65,6 +65,8 @@ class RelatorioService:
                 "classificacao": c.categoria,
                 "percentual_em_dia": c.percentual_em_dia,
                 "media_dias_atraso": c.media_dias_atraso,
+                "percentual_pago_atrasado": c.percentual_pago_atrasado,
+                "percentual_vencido": c.percentual_vencido,
                 "total_avaliadas": c.total_avaliadas,
             })
 

@@ -31,6 +31,8 @@ class RankingClienteOut(BaseModel):
     classificacao: str  # bom | regular | inadimplente | sem_historico
     percentual_em_dia: float
     media_dias_atraso: float
+    percentual_pago_atrasado: float = 0.0
+    percentual_vencido: float = 0.0
     total_avaliadas: int
 
 

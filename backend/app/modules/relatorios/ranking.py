@@ -28,6 +28,9 @@ class Classificacao:
     percentual_em_dia: float
     media_dias_atraso: float
     total_avaliadas: int
+    # As outras duas partes da barra do ranking. Com o em dia, somam 100%.
+    percentual_pago_atrasado: float = 0.0
+    percentual_vencido: float = 0.0
 
 
 def classificar(parcelas: list[ParcelaRanking], hoje: date) -> Classificacao:
@@ -35,6 +38,8 @@ def classificar(parcelas: list[ParcelaRanking], hoje: date) -> Classificacao:
     ainda em aberto. Parcelas futuras (ainda não vencidas) são neutras e ignoradas."""
     avaliadas = 0
     em_dia = 0
+    pagas_atrasadas = 0
+    vencidas = 0
     soma_atraso = 0
     max_dias_aberto = 0
 
@@ -46,10 +51,12 @@ def classificar(parcelas: list[ParcelaRanking], hoje: date) -> Classificacao:
                 em_dia += 1
             else:
                 soma_atraso += atraso
+                pagas_atrasadas += 1
         else:
             dias = (hoje - p.data_vencimento).days
             if dias > 0:  # vencida e em aberto
                 avaliadas += 1
+                vencidas += 1
                 soma_atraso += dias
                 max_dias_aberto = max(max_dias_aberto, dias)
             # futura em aberto: neutra, ignorada
@@ -67,4 +74,8 @@ def classificar(parcelas: list[ParcelaRanking], hoje: date) -> Classificacao:
     else:
         categoria = "regular"
 
-    return Classificacao(categoria, round(perc_em_dia, 1), round(media_atraso, 1), avaliadas)
+    return Classificacao(
+        categoria, round(perc_em_dia, 1), round(media_atraso, 1), avaliadas,
+        percentual_pago_atrasado=round(pagas_atrasadas / avaliadas * 100, 1),
+        percentual_vencido=round(vencidas / avaliadas * 100, 1),
+    )

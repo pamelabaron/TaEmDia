@@ -64,3 +64,33 @@ describe('RankingComponent: quando a carga falha', () => {
     expect(fixture.nativeElement.querySelector('app-estado-erro')).not.toBeNull();
   });
 });
+
+/** A barra em três cores: em dia, pago com atraso e vencido sem pagar. */
+describe('RankingComponent: barra do cliente', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [RankingComponent],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  it('pinta cada parte com a largura do seu percentual e mostra o total pago', () => {
+    const fixture = TestBed.createComponent(RankingComponent);
+    fixture.detectChanges();
+    http.expectOne(() => true).flush({
+      bons: 0, regulares: 1, inadimplentes: 0, sem_historico: 0,
+      clientes: [{ id: 'c1', nome: 'Ana', classificacao: 'regular', percentual_em_dia: 25,
+        media_dias_atraso: 4, total_avaliadas: 4, percentual_pago_atrasado: 25, percentual_vencido: 50 }],
+    });
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const largura = (cls: string) => (el.querySelector(`.parte.${cls}`) as HTMLElement).style.width;
+    expect(largura('em-dia')).toBe('25%');
+    expect(largura('atrasado')).toBe('25%');
+    expect(largura('vencido')).toBe('50%');
+    expect(el.querySelector('.perc')?.textContent?.trim()).toBe('50% pago');
+  });
+});

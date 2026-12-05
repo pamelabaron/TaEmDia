@@ -127,3 +127,24 @@ class TestMetricas:
         parcelas = [paga_em_dia(), paga_em_dia(), paga_com_atraso(1)]
         r = classificar(parcelas, HOJE)
         assert r.percentual_em_dia == pytest.approx(66.7, abs=0.1)
+
+
+class TestPartesDaBarra:
+    """A barra do ranking em três cores: em dia, pago com atraso e vencido sem
+    pagar. As três somam 100% das parcelas avaliadas."""
+
+    def test_metade_paga_com_atraso_e_metade_vencida(self):
+        c = classificar([paga_com_atraso(5), aberta_vencida(10)], HOJE)
+        assert (c.percentual_em_dia, c.percentual_pago_atrasado, c.percentual_vencido) == (0.0, 50.0, 50.0)
+
+    def test_tudo_em_dia(self):
+        c = classificar([paga_em_dia(), paga_em_dia(60)], HOJE)
+        assert (c.percentual_pago_atrasado, c.percentual_vencido) == (0.0, 0.0)
+
+    def test_as_partes_somam_cem(self):
+        c = classificar([paga_em_dia(), paga_com_atraso(3), aberta_vencida(20), aberta_futura()], HOJE)
+        assert round(c.percentual_em_dia + c.percentual_pago_atrasado + c.percentual_vencido) == 100
+
+    def test_sem_historico_fica_tudo_zero(self):
+        c = classificar([aberta_futura()], HOJE)
+        assert (c.percentual_pago_atrasado, c.percentual_vencido) == (0.0, 0.0)
