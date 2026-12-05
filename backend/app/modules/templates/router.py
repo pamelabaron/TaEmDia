@@ -5,12 +5,19 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.modules.assinatura.deps import exigir_assinatura_ativa
 from app.modules.auth.deps import get_current_vendedor_id
 from app.modules.templates.repository import TemplateRepository
 from app.modules.templates.schemas import (
-    PreviewIn, PreviewOut, TemplateOut, TemplateUpdate,
+    PreviewIn, PreviewOut, TemplateCreate, TemplateOut, TemplateUpdate,
 )
-from app.modules.templates.service import TemplateNaoEncontradoError, TemplateService, VARIAVEIS
+from app.modules.templates.service import (
+    LimiteDeModelosError,
+    TemplateNaoEncontradoError,
+    TemplateProtegidoError,
+    TemplateService,
+    VARIAVEIS,
+)
 
 router = APIRouter(prefix="/templates", tags=["templates"])
 
@@ -49,9 +56,55 @@ def editar_template(
     template_id: uuid.UUID,
     dados: TemplateUpdate,
     service: TemplateService = Depends(get_service),
-    vendedor_id: uuid.UUID = Depends(get_current_vendedor_id),
+    vendedor_id: uuid.UUID = Depends(exigir_assinatura_ativa),
 ):
     try:
         return service.editar(vendedor_id, template_id, dados)
     except TemplateNaoEncontradoError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Template não encontrado.")
+
+
+@router.post("", response_model=TemplateOut, status_code=status.HTTP_201_CREATED)
+def criar_template(
+    dados: TemplateCreate,
+    service: TemplateService = Depends(get_service),
+    vendedor_id: uuid.UUID = Depends(exigir_assinatura_ativa),
+):
+    """Cria um texto próprio para um tipo de mensagem (RF21)."""
+    try:
+        return service.criar(vendedor_id, dados)
+    except LimiteDeModelosError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Este tipo já tem textos demais. Exclua um que não usa e tente de novo.",
+        )
+
+
+@router.post("/{template_id}/usar", response_model=TemplateOut)
+def usar_template(
+    template_id: uuid.UUID,
+    service: TemplateService = Depends(get_service),
+    vendedor_id: uuid.UUID = Depends(exigir_assinatura_ativa),
+):
+    """Passa a mandar este texto nas cobranças do tipo dele."""
+    try:
+        return service.usar(vendedor_id, template_id)
+    except TemplateNaoEncontradoError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Template não encontrado.")
+
+
+@router.delete("/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
+def excluir_template(
+    template_id: uuid.UUID,
+    service: TemplateService = Depends(get_service),
+    vendedor_id: uuid.UUID = Depends(exigir_assinatura_ativa),
+):
+    try:
+        service.excluir(vendedor_id, template_id)
+    except TemplateNaoEncontradoError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Template não encontrado.")
+    except TemplateProtegidoError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Este texto não pode ser excluído: ele é um padrão ou está em uso.",
+        )

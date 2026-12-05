@@ -1,10 +1,10 @@
-# Modelo de Dados — TáEmDia
+# Modelo de Dados. TáEmDia
 
 > Este documento preenche a Seção 5.2 do RFC (que estava sem detalhamento).
 > Banco relacional **PostgreSQL**. Valores monetários em `DECIMAL(10,2)`.
 > Regra transversal de segurança: **toda** tabela de dados operacionais carrega
 > (direta ou indiretamente) o `vendedor_id`, e toda consulta filtra por ele
-> (isolamento entre contas — RNF07 / RN02).
+> (isolamento entre contas. RNF07 / RN02).
 
 ## Visão geral das entidades
 
@@ -40,8 +40,18 @@ parcela  (1) ─── (N) resposta_devedor
 | google_email      | VARCHAR único | identificador de login (RF01/RF02)                |
 | nome              | VARCHAR       | vindo do perfil Google                            |
 | whatsapp_numero   | VARCHAR null  | número conectado via QR Code (Evolution API)      |
-| ativo             | BOOLEAN       | soft delete da conta                              |
+| ativo             | BOOLEAN       | bloqueio feito pela administração                 |
+| excluida_em       | TIMESTAMP null| quando a pessoa excluiu a conta (RN-E01). O prazo para voltar é derivado, não gravado |
 | criado_em         | TIMESTAMP     |                                                   |
+
+### email_com_teste
+| Coluna     | Tipo          | Regras                                                        |
+|------------|---------------|---------------------------------------------------------------|
+| impressao  | VARCHAR(64) PK| SHA-256 do e-mail em minúsculas. Nunca o e-mail (RN-E03, LGPD) |
+| criado_em  | TIMESTAMP     |                                                               |
+
+Sem ligação com `vendedor`, de propósito: a linha sobrevive à conta apagada,
+para os dias de teste valerem uma vez por e-mail.
 
 ### configuracao (1-para-1 com vendedor)
 | Coluna                      | Tipo         | Regras                                        |
@@ -64,7 +74,7 @@ parcela  (1) ─── (N) resposta_devedor
 | endereco             | VARCHAR null  | opcional                                            |
 | envio_auto_ativo     | BOOLEAN       | envio automático por cliente (RF / RN11)            |
 | interacao_habilitada | BOOLEAN       | permite opções de resposta 1/2/3 (RF)               |
-| ativo                | BOOLEAN       | soft delete — preserva histórico                    |
+| ativo                | BOOLEAN       | soft delete. Preserva histórico                    |
 | criado_em            | TIMESTAMP     |                                                     |
 
 **Restrição:** `UNIQUE (vendedor_id, whatsapp_numero)`.
@@ -106,8 +116,13 @@ parcela  (1) ─── (N) resposta_devedor
 | tipo        | ENUM      | `lembrete`, `vencimento`, `atraso`                        |
 | titulo      | VARCHAR   |                                                           |
 | corpo       | TEXT      | variáveis: `{nome_cliente} {valor_parcela} {data_vencimento} {dias_atraso}` |
-| is_padrao   | BOOLEAN   | template pré-configurado                                  |
-| ativo       | BOOLEAN   |                                                           |
+| is_padrao   | BOOLEAN   | template pré-configurado (não pode ser excluído)          |
+| ativo       | BOOLEAN   | chave Ligada/Desligada do **tipo**: igual em todos os textos do tipo |
+| em_uso      | BOOLEAN   | o texto que a cobrança manda (RF21). Índice parcial único: um em uso por vendedor e tipo |
+
+Vários textos por tipo (RF21): a vendedora cria os dela e escolhe qual fica
+em uso. Só textos próprios e fora de uso podem ser excluídos, então o tipo
+nunca fica sem texto.
 
 ### cobranca_log
 | Coluna      | Tipo       | Regras                                              |
@@ -118,7 +133,7 @@ parcela  (1) ─── (N) resposta_devedor
 | parcela_id  | UUID (FK)  |                                                     |
 | tipo        | ENUM       | `lembrete`, `vencimento`, `atraso`, `manual`, `resumo` |
 | conteudo    | TEXT       | mensagem efetivamente enviada                       |
-| status      | ENUM       | `enviado`, `falhou`, `pendente` (fila de reenvio)   |
+| status      | ENUM       | `enviado`, `pendente` (fila de reenvio, FE01), `descartada` (saiu da fila sem envio) |
 | enviado_em  | TIMESTAMP null |                                                 |
 | criado_em   | TIMESTAMP  |                                                     |
 
@@ -131,7 +146,7 @@ parcela  (1) ─── (N) resposta_devedor
 | opcao       | ENUM      | `1_ja_paguei`, `2_pago_hoje`, `3_nao_consigo`            |
 | recebido_em | TIMESTAMP |                                                          |
 
-> **Ranking (Bom Pagador / Regular / Inadimplente)** é **derivado** — calculado
+> **Ranking (Bom Pagador / Regular / Inadimplente)** é **derivado**. Calculado
 > pelo Ranking Service a partir de parcelas/pagamentos dos últimos 12 meses
 > (RN15/RN16). Pode ser recalculado a cada confirmação de pagamento e,
 > opcionalmente, cacheado numa coluna `classificacao` em `cliente` no futuro.

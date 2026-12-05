@@ -7,6 +7,7 @@ from decimal import Decimal
 from app.modules.clientes.repository import ClienteRepository
 from app.modules.vendas.models import Parcela, Venda
 from app.modules.vendas.repository import ParcelaRepository, VendaRepository
+from app.modules.cobrancas.regras import hoje_brasilia
 
 
 class ClienteInexistenteError(Exception):
@@ -51,7 +52,7 @@ def _dividir_valor(valor_total: float, num_parcelas: int) -> list[Decimal]:
 
 def calcular_status(parcela: Parcela, hoje: date | None = None) -> str:
     """Deriva o status da parcela conforme o ciclo de vida do RFC (RN09)."""
-    hoje = hoje or date.today()
+    hoje = hoje or hoje_brasilia()
     if parcela.data_pagamento is not None:
         return "paga"
     if parcela.aguardando_confirmacao:
@@ -129,11 +130,53 @@ class VendasService:
             raise ParcelaNaoEncontradaError()
         if parcela.data_pagamento is not None:
             raise OperacaoInvalidaError("Esta parcela já está paga.")
-        parcela.data_pagamento = date.today()
+        if parcela.venda.status == "cancelada":
+            raise OperacaoInvalidaError("Esta venda foi cancelada. Não há o que dar baixa.")
+        parcela.data_pagamento = hoje_brasilia()
         parcela.aguardando_confirmacao = False
         self.parcelas.salvar()
-        # (Sprint 3+) aqui dispararemos o recálculo do ranking do cliente.
+
         return parcela
+
+    def editar_venda(
+        self, vendedor_id: uuid.UUID, venda_id: uuid.UUID,
+        valor_total: float, num_parcelas: int, data_primeira: date,
+    ) -> Venda:
+        """Refaz o parcelamento de uma venda que ainda não teve pagamento.
+
+        Com parcela paga ou aguardando conferência, recusa: mudar o valor
+        apagaria um pagamento já registrado. Nesse caso o caminho é cancelar e
+        lançar de novo.
+
+        As parcelas que continuam são atualizadas no lugar, e o histórico de
+        cobranças delas fica. As que sobram são apagadas.
+        """
+        venda = self.vendas.buscar_por_id(vendedor_id, venda_id)
+        if not venda:
+            raise VendaNaoEncontradaError()
+        if venda.status == "cancelada":
+            raise OperacaoInvalidaError("Esta venda foi cancelada. Não dá para editar.")
+        if any(p.data_pagamento is not None or p.aguardando_confirmacao for p in venda.parcelas):
+            raise OperacaoInvalidaError(
+                "Esta venda já tem parcela paga ou aguardando conferência. "
+                "Para mudar, cancele e lance de novo."
+            )
+
+        valores = _dividir_valor(valor_total, num_parcelas)
+        atuais = sorted(venda.parcelas, key=lambda p: p.numero_parcela)
+        for i in range(num_parcelas):
+            vencimento = _somar_meses(data_primeira, i)
+            if i < len(atuais):
+                atuais[i].valor = valores[i]
+                atuais[i].data_vencimento = vencimento
+            else:
+                venda.parcelas.append(Parcela(
+                    numero_parcela=i + 1, valor=valores[i], data_vencimento=vencimento,
+                ))
+        venda.valor_total = Decimal(str(round(valor_total, 2)))
+        venda.num_parcelas = num_parcelas
+        venda.data_primeira_parcela = data_primeira
+        return self.vendas.salvar_edicao(venda, removidas=atuais[num_parcelas:])
 
     def cancelar_venda(self, vendedor_id: uuid.UUID, venda_id: uuid.UUID) -> Venda:
         """Cancela uma venda (RF16)."""
@@ -165,6 +208,7 @@ class VendasService:
             "whatsapp_numero": cliente.whatsapp_numero,
             "cpf": cliente.cpf,
             "endereco": cliente.endereco,
+            "envio_auto_ativo": cliente.envio_auto_ativo,
             "saldo_devedor": float(saldo),
             "vendas": [venda_para_dict(v) for v in vendas],
         }

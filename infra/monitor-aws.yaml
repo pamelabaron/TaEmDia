@@ -1,0 +1,257 @@
+AWSTemplateFormatVersion: "2010-09-09"
+
+# Monitor do site do TáEmDia pela AWS (monitoramento básico do RFC, critério 4
+# do Demo Day). Substitui o monitor que rodava no GitHub a cada 30 minutos.
+#
+# O que este arquivo cria, de uma vez:
+#   - o vigia: uma Lambda que abre o site e termina com erro quando algo está
+#     fora do ar;
+#   - a agenda: roda o vigia a cada 1 minuto;
+#   - três alarmes: site fora do ar, monitor parado e servidor travado;
+#   - o aviso: um tópico do SNS que manda e-mail.
+#
+# Como criar: CloudFormation, "Criar pilha", enviar este arquivo. O passo a
+# passo está em docs/monitoramento.md. Apagar a pilha apaga tudo.
+#
+# As funções do CloudFormation estão na forma longa ("Ref:", "Fn::GetAtt:"),
+# sem as abreviações com "!". Assim o arquivo é YAML comum e os testes o leem
+# com yaml.safe_load (backend/tests/test_monitor_aws.py).
+#
+# Ver docs/especificacoes/monitor-aws.md.
+
+Description: >-
+  TaEmDia: confere o site a cada minuto e avisa por e-mail quando cai e quando
+  volta. Ver docs/monitoramento.md no repositorio.
+
+Parameters:
+  EmailDoAviso:
+    Type: String
+    Description: >-
+      E-mail que recebe os avisos. A AWS manda um pedido de confirmacao para
+      ele, e sem confirmar nenhum aviso chega.
+    AllowedPattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+    ConstraintDescription: precisa ser um e-mail.
+  InstanciaDoServidor:
+    Type: AWS::EC2::Instance::Id
+    Description: A maquina do TaEmDia (o ID comeca com i-).
+  Endereco:
+    Type: String
+    Default: https://taemdia.app.br
+    Description: Endereco do site, sem barra no fim.
+    AllowedPattern: "^https://.+"
+    ConstraintDescription: precisa comecar com https://.
+
+Resources:
+  # ------------------------------------------------------------------ aviso
+  Aviso:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: taemdia-aviso
+      DisplayName: TaEmDia
+      Subscription:
+        - Protocol: email
+          Endpoint:
+            Ref: EmailDoAviso
+
+  # ------------------------------------------------------------------ vigia
+  # Permissão mínima: escrever o próprio registro. Não lê banco, não mexe no
+  # servidor, não cria nada.
+  PapelDoVigia:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+  # Criado antes do vigia para os registros já nascerem com prazo: 14 dias,
+  # como os do painel de monitoramento.
+  RegistrosDoVigia:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/taemdia-vigia
+      RetentionInDays: 14
+
+  Vigia:
+    Type: AWS::Lambda::Function
+    DependsOn: RegistrosDoVigia
+    Properties:
+      FunctionName: taemdia-vigia
+      Description: Confere se o site do TaEmDia esta no ar.
+      Runtime: python3.12
+      Handler: index.handler
+      MemorySize: 128
+      # Duas rodadas de duas consultas de até 10 s, mais 5 s entre elas.
+      Timeout: 60
+      Role:
+        Fn::GetAtt: [PapelDoVigia, Arn]
+      Environment:
+        Variables:
+          ENDERECO:
+            Ref: Endereco
+      Code:
+        ZipFile: |
+          """Vigia do TáEmDia: confere se o site está no ar.
+
+          Roda a cada minuto. Termina com erro quando algo está fora do ar, e
+          o alarme do CloudWatch conta esses erros para mandar o e-mail.
+          """
+          import os
+          import time
+          import urllib.error
+          import urllib.request
+
+          ENDERECO = os.environ.get("ENDERECO", "https://taemdia.app.br").rstrip("/")
+          ESPERA_ENTRE_TENTATIVAS = 5
+
+
+          def consultar(url):
+              """Devolve (código HTTP, corpo). Código 0 quando nada respondeu."""
+              pedido = urllib.request.Request(url, headers={"User-Agent": "taemdia-vigia"})
+              try:
+                  with urllib.request.urlopen(pedido, timeout=10) as resposta:
+                      return resposta.status, resposta.read(5000).decode("utf-8", "replace")
+              except urllib.error.HTTPError as erro:
+                  return erro.code, ""
+              except Exception:
+                  return 0, ""
+
+
+          def problemas(api, pagina):
+              """O que está errado, em frases. Lista vazia quando está tudo no ar.
+
+              Um 200 da API não basta: o corpo precisa dizer que o banco
+              respondeu. Com o banco parado, a API continua viva.
+              """
+              achados = []
+              codigo, corpo = api
+              if codigo != 200:
+                  achados.append(f"A API respondeu {codigo or 'nada'}.")
+              elif '"banco":"ok"' not in corpo.replace(" ", ""):
+                  achados.append("A API respondeu, mas o banco não.")
+              if pagina[0] != 200:
+                  achados.append(f"A página respondeu {pagina[0] or 'nada'}.")
+              return achados
+
+
+          def conferir():
+              return problemas(consultar(ENDERECO + "/api/health"), consultar(ENDERECO + "/"))
+
+
+          def handler(evento, contexto):
+              # Tenta de novo antes de acusar: oscilação de um segundo não é queda.
+              achados = conferir()
+              if achados:
+                  time.sleep(ESPERA_ENTRE_TENTATIVAS)
+                  achados = conferir()
+              if achados:
+                  raise RuntimeError(" ".join(achados))
+              return "Site no ar."
+
+  # ----------------------------------------------------------------- agenda
+  AgendaDoVigia:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Roda o vigia do TaEmDia a cada minuto.
+      ScheduleExpression: rate(1 minute)
+      State: ENABLED
+      Targets:
+        - Id: vigia
+          Arn:
+            Fn::GetAtt: [Vigia, Arn]
+
+  PermissaoDaAgenda:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName:
+        Ref: Vigia
+      Principal: events.amazonaws.com
+      SourceArn:
+        Fn::GetAtt: [AgendaDoVigia, Arn]
+
+  # ---------------------------------------------------------------- alarmes
+  # 2 minutos seguidos com erro do vigia. Cada erro já é a segunda tentativa
+  # daquele minuto, então uma oscilação curta não chega aqui.
+  AlarmeSiteForaDoAr:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: taemdia-site-fora-do-ar
+      AlarmDescription: >-
+        O site do TaEmDia nao respondeu (ou respondeu sem o banco) por 2
+        minutos seguidos. O registro do vigia diz o que falhou.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value:
+            Ref: Vigia
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - Ref: Aviso
+      OKActions:
+        - Ref: Aviso
+
+  # Quem vigia o vigia: sem execução em 10 minutos, a agenda ou a Lambda
+  # parou. A falta de dado conta como alarme.
+  AlarmeMonitorParado:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: taemdia-monitor-parado
+      AlarmDescription: >-
+        O vigia do TaEmDia nao rodou nenhuma vez em 10 minutos. Enquanto isso,
+        uma queda do site nao seria avisada.
+      Namespace: AWS/Lambda
+      MetricName: Invocations
+      Dimensions:
+        - Name: FunctionName
+          Value:
+            Ref: Vigia
+      Statistic: Sum
+      Period: 600
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions:
+        - Ref: Aviso
+      OKActions:
+        - Ref: Aviso
+
+  # A AWS mede o status check da máquina de graça, a cada minuto. Pega o
+  # servidor travado por inteiro.
+  AlarmeServidorTravado:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: taemdia-servidor-travado
+      AlarmDescription: >-
+        A maquina do TaEmDia falhou no status check da AWS por 2 minutos
+        seguidos.
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions:
+        - Name: InstanceId
+          Value:
+            Ref: InstanciaDoServidor
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - Ref: Aviso
+      OKActions:
+        - Ref: Aviso

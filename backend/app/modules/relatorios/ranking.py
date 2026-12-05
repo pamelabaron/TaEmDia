@@ -1,10 +1,15 @@
 """Classificação de clientes por comportamento de pagamento (RN15/RN16).
 
 Categorias:
+  - inadimplente : tem parcela vencida e ainda sem pagamento
   - bom          : >= 90% das parcelas pagas em dia E média de atraso < 3 dias
-  - inadimplente : > 30% das parcelas em atraso, OU parcela em aberto há > 60 dias
-  - regular      : os demais (atrasos ocasionais)
+  - regular      : os demais (pagou tudo, mas costuma atrasar)
   - sem_historico: sem parcelas com comportamento avaliável no período
+
+Inadimplente é quem DEVE, a mesma conta do Painel (clientes_inadimplentes no
+repository). Antes, "mais de 30% das parcelas pagas com atraso" também contava:
+quem já tinha pagado tudo aparecia como inadimplente no Ranking, e o Painel não
+contava essa pessoa. Mudança pedida pela autora em 2026-12-03.
 """
 import uuid
 from dataclasses import dataclass
@@ -23,6 +28,9 @@ class Classificacao:
     percentual_em_dia: float
     media_dias_atraso: float
     total_avaliadas: int
+    # As outras duas partes da barra do ranking. Com o em dia, somam 100%.
+    percentual_pago_atrasado: float = 0.0
+    percentual_vencido: float = 0.0
 
 
 def classificar(parcelas: list[ParcelaRanking], hoje: date) -> Classificacao:
@@ -30,7 +38,8 @@ def classificar(parcelas: list[ParcelaRanking], hoje: date) -> Classificacao:
     ainda em aberto. Parcelas futuras (ainda não vencidas) são neutras e ignoradas."""
     avaliadas = 0
     em_dia = 0
-    atrasadas = 0
+    pagas_atrasadas = 0
+    vencidas = 0
     soma_atraso = 0
     max_dias_aberto = 0
 
@@ -41,13 +50,13 @@ def classificar(parcelas: list[ParcelaRanking], hoje: date) -> Classificacao:
             if atraso <= 0:
                 em_dia += 1
             else:
-                atrasadas += 1
                 soma_atraso += atraso
+                pagas_atrasadas += 1
         else:
             dias = (hoje - p.data_vencimento).days
             if dias > 0:  # vencida e em aberto
                 avaliadas += 1
-                atrasadas += 1
+                vencidas += 1
                 soma_atraso += dias
                 max_dias_aberto = max(max_dias_aberto, dias)
             # futura em aberto: neutra, ignorada
@@ -57,13 +66,16 @@ def classificar(parcelas: list[ParcelaRanking], hoje: date) -> Classificacao:
 
     perc_em_dia = em_dia / avaliadas * 100
     media_atraso = soma_atraso / avaliadas
-    frac_atraso = atrasadas / avaliadas
 
-    if frac_atraso > 0.30 or max_dias_aberto > 60:
+    if max_dias_aberto > 0:
         categoria = "inadimplente"
     elif perc_em_dia >= 90 and media_atraso < 3:
         categoria = "bom"
     else:
         categoria = "regular"
 
-    return Classificacao(categoria, round(perc_em_dia, 1), round(media_atraso, 1), avaliadas)
+    return Classificacao(
+        categoria, round(perc_em_dia, 1), round(media_atraso, 1), avaliadas,
+        percentual_pago_atrasado=round(pagas_atrasadas / avaliadas * 100, 1),
+        percentual_vencido=round(vencidas / avaliadas * 100, 1),
+    )
