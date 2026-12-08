@@ -1,7 +1,7 @@
 """Agente de cobrança: processa as respostas dos devedores e gera o resumo diário
 (RFC 5.3.5)."""
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time
 
 from app.core.relogio import agora_utc
@@ -26,6 +26,8 @@ from app.modules.relatorios.resumo import (  # noqa: E402
     ROTULO_OPCAO,
     ResumoDoDia,
     consolidar,
+    respostas_detalhadas,
+    texto_das_respostas,
 )
 
 
@@ -109,7 +111,8 @@ class AgenteService:
         logs = self.log_repo.cobrancas_do_dia(vendedor_id, dia)
         respostas = self.resposta_repo.do_dia(vendedor_id, dia)
         pagamentos = self.parcela_repo.pagas_no_dia(vendedor_id, dia)
-        return consolidar(dia, logs, respostas, pagamentos)
+        detalhes = respostas_detalhadas(self.resposta_repo.do_dia_com_cliente(vendedor_id, dia))
+        return replace(consolidar(dia, logs, respostas, pagamentos), detalhes=tuple(detalhes))
 
     def montar_resumo(self, vendedor_id: uuid.UUID, dia: date) -> str | None:
         """Texto do resumo para o WhatsApp. Retorna None se o dia não teve
@@ -182,8 +185,11 @@ class AgenteService:
             return None
         # O negrito do WhatsApp é feito com asteriscos; no e-mail eles aparecem.
         texto = texto.replace("*", "")
-        pdf = gerar_pdf(montar_html_resumo(self.dados_do_resumo(vendedor_id, dia),
-                                           ROTULO_OPCAO, nome_vendedor))
+        dados = self.dados_do_resumo(vendedor_id, dia)
+        # O e-mail é completo: além dos números, cada resposta com quem, de
+        # qual número, a que horas e o quê (o mesmo que o PDF lista).
+        texto = texto + "\n\n" + "\n".join(texto_das_respostas(dados.detalhes))
+        pdf = gerar_pdf(montar_html_resumo(dados, ROTULO_OPCAO, nome_vendedor))
         resultado = self.correio.enviar(
             email,
             f"Resumo do dia {dia.strftime('%d/%m/%Y')} no TáEmDia",

@@ -120,3 +120,113 @@ class TestNumeroQueRecebeOResumo:
         from app.modules.relatorios.resumo import numero_do_resumo
         assert numero_do_resumo(None, None) is None
         assert numero_do_resumo("", "") is None
+
+
+class TestRespostasDetalhadas:
+    """O PDF do resumo lista cada resposta: quem, de qual número, a que horas e o quê."""
+
+    def test_cada_resposta_vira_uma_linha_completa(self):
+        from datetime import datetime
+        from app.modules.relatorios.resumo import RespostaDoDia, respostas_detalhadas
+
+        # 17:32 em UTC são 14:32 em Brasília.
+        registros = [("Ana Souza", "5547999990001", datetime(2026, 9, 24, 17, 32), "1_ja_paguei")]
+        assert respostas_detalhadas(registros) == [
+            RespostaDoDia("Ana Souza", "(47) 99999-0001", "14:32", "Já paguei"),
+        ]
+
+    def test_resposta_da_noite_sai_no_horario_de_brasilia(self):
+        """Gravada à 1h10 UTC do dia seguinte, aconteceu às 22h10 em Brasília."""
+        from datetime import datetime
+        from app.modules.relatorios.resumo import respostas_detalhadas
+
+        registros = [("Carlos", "5547999990002", datetime(2026, 9, 25, 1, 10), "3_nao_consigo")]
+        assert respostas_detalhadas(registros)[0].horario == "22:10"
+
+    def test_em_ordem_de_horario(self):
+        from datetime import datetime
+        from app.modules.relatorios.resumo import respostas_detalhadas
+
+        registros = [
+            ("Tarde", "5547999990001", datetime(2026, 9, 24, 19, 0), "2_pago_hoje"),
+            ("Manhã", "5547999990002", datetime(2026, 9, 24, 12, 0), "1_ja_paguei"),
+        ]
+        assert [r.cliente for r in respostas_detalhadas(registros)] == ["Manhã", "Tarde"]
+
+
+class TestPdfDoResumo:
+    def _resumo(self, detalhes):
+        from dataclasses import replace
+        r = consolidar(HOJE, [], [Resposta("1_ja_paguei", 1)], [])
+        return replace(r, detalhes=detalhes)
+
+    def test_pdf_lista_cliente_numero_horario_e_resposta(self):
+        from app.modules.relatorios.pdf import montar_html_resumo
+        from app.modules.relatorios.resumo import ROTULO_OPCAO, RespostaDoDia
+
+        html = montar_html_resumo(
+            self._resumo([RespostaDoDia("Ana Souza", "(47) 99999-0001", "14:32", "Já paguei")]),
+            ROTULO_OPCAO, "Vendedora",
+        )
+        assert "Respostas do dia" in html
+        for celula in ("Ana Souza", "(47) 99999-0001", "14:32", "Já paguei"):
+            assert f"<td>{celula}</td>" in html
+
+    def test_nome_do_cliente_nao_vira_html(self):
+        from app.modules.relatorios.pdf import montar_html_resumo
+        from app.modules.relatorios.resumo import ROTULO_OPCAO, RespostaDoDia
+
+        html = montar_html_resumo(
+            self._resumo([RespostaDoDia("<b>Ana</b>", "(47) 99999-0001", "14:32", "Já paguei")]),
+            ROTULO_OPCAO, "Vendedora",
+        )
+        assert "<b>Ana</b>" not in html
+        assert "&lt;b&gt;Ana&lt;/b&gt;" in html
+
+    def test_dia_sem_resposta_avisa_em_vez_de_sumir_com_a_lista(self):
+        """Sem o aviso, quem abre o PDF acha que a lista não existe."""
+        from app.modules.relatorios.pdf import montar_html_resumo
+        from app.modules.relatorios.resumo import ROTULO_OPCAO
+
+        r = consolidar(HOJE, [Log("enviado", 1, "atraso")], [], [])
+        html = montar_html_resumo(r, ROTULO_OPCAO, "Vendedora")
+        assert "Respostas do dia" in html
+        assert "Nenhuma resposta neste dia." in html
+
+
+class TestCoresDosPdfs:
+    """Os PDFs seguem o roxo do sistema, não o verde nem o azul antigos."""
+
+    ANTIGAS = ("#1f824d", "#29945b", "#1565c0", "#1c2b23", "#e3ebe6", "#5f7369", "#f0f4f8")
+
+    def test_resumo_em_roxo(self):
+        from app.modules.relatorios.pdf import ROXO, montar_html_resumo
+        from app.modules.relatorios.resumo import ROTULO_OPCAO
+
+        html = montar_html_resumo(consolidar(HOJE, [Log("enviado", 1, "atraso")], [], []),
+                                  ROTULO_OPCAO, "Vendedora").lower()
+        assert ROXO in html
+        for cor in self.ANTIGAS:
+            assert cor not in html
+
+    def test_relatorio_financeiro_em_roxo(self):
+        from app.modules.relatorios.pdf import ROXO, montar_html
+
+        html = montar_html("Vendedora", HOJE, HOJE, {}, [], hoje=HOJE).lower()
+        assert ROXO in html
+        for cor in self.ANTIGAS:
+            assert cor not in html
+
+    def test_valor_em_aberto_alinhado_com_os_valores(self):
+        """O título da coluna fica à direita, em cima dos números.
+
+        A classe "num" já estava no título, mas a regra "table.dados th" (mais
+        específica) alinhava todo título à esquerda e ganhava dela.
+        """
+        import re
+        from app.modules.relatorios.pdf import ESTILO, montar_html
+
+        kpis = {"clientes_em_atraso": [{"nome": "Pamela", "valor_atrasado": 111.11}]}
+        html = montar_html("Vendedora", HOJE, HOJE, kpis, [], hoje=HOJE)
+        assert "<th class='num'>Valor em aberto</th>" in html
+        assert re.search(r"table\.dados th\.num\s*\{[^}]*text-align:\s*right", ESTILO)

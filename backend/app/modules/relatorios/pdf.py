@@ -4,27 +4,37 @@ from html import escape
 
 from app.modules.cobrancas.regras import formatar_dinheiro, hoje_brasilia
 
-ESTILO = """
-  @page { size: A4; margin: 1.6cm; }
-  body { font-family: Helvetica, Arial, sans-serif; color: #222; font-size: 11px; }
-  h1 { color: #1565c0; font-size: 20px; margin: 0 0 2px; }
-  .periodo { color: #666; margin-bottom: 4px; }
-  .vendedor { color: #666; margin-bottom: 16px; }
-  .kpis { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-  .kpis td { border: 1px solid #ddd; padding: 10px; width: 25%; text-align: center; }
-  .kpis .rotulo { display: block; color: #777; font-size: 9px; text-transform: uppercase; }
-  .kpis .valor { display: block; font-size: 15px; font-weight: bold; margin-top: 4px; }
-  h2 { font-size: 13px; margin: 18px 0 6px; color: #333; }
-  table.dados { width: 100%; border-collapse: collapse; }
-  table.dados th { background: #f0f4f8; text-align: left; padding: 6px; font-size: 10px;
-                   border-bottom: 2px solid #d0d8e0; }
-  table.dados td { padding: 6px; border-bottom: 1px solid #eee; }
-  table.dados tr:nth-child(even) td { background: #fafafa; }
-  .num { text-align: right; }
-  .paga { color: #2e7d32; } .atrasada { color: #c62828; } .pendente { color: #1565c0; }
-  .vazio { color: #888; font-style: italic; padding: 10px 0; }
-  .rodape { position: fixed; bottom: -0.9cm; width: 100%; text-align: center;
-            color: #999; font-size: 9px; }
+#: Cores do papel, tiradas da paleta ameixa do sistema (styles.scss). Em fundo
+#: branco valem os tons escuros: o 700 no título, o 600 nos subtítulos.
+ROXO = "#5d4080"        # --ameixa-700
+ROXO_MEDIO = "#74529f"  # --ameixa-600
+TINTA = "#271a38"       # --ameixa-900
+SUAVE = "#6e6280"
+LINHA = "#e0d4ef"       # --ameixa-100
+FUNDO_TITULO = "#f3eefa"  # --ameixa-50
+
+ESTILO = f"""
+  @page {{ size: A4; margin: 1.6cm; }}
+  body {{ font-family: Helvetica, Arial, sans-serif; color: {TINTA}; font-size: 11px; }}
+  h1 {{ color: {ROXO}; font-size: 20px; margin: 0 0 2px; }}
+  .periodo {{ color: {SUAVE}; margin-bottom: 4px; }}
+  .vendedor {{ color: {SUAVE}; margin-bottom: 16px; }}
+  .kpis {{ width: 100%; border-collapse: collapse; margin-bottom: 20px; }}
+  .kpis td {{ border: 1px solid {LINHA}; padding: 10px; width: 25%; text-align: center; }}
+  .kpis .rotulo {{ display: block; color: {SUAVE}; font-size: 9px; text-transform: uppercase; }}
+  .kpis .valor {{ display: block; font-size: 15px; font-weight: bold; margin-top: 4px; color: {ROXO}; }}
+  h2 {{ font-size: 13px; margin: 18px 0 6px; color: {ROXO_MEDIO}; }}
+  table.dados {{ width: 100%; border-collapse: collapse; }}
+  table.dados th {{ background: {FUNDO_TITULO}; text-align: left; padding: 6px; font-size: 10px;
+                   border-bottom: 2px solid {LINHA}; }}
+  table.dados th.num {{ text-align: right; }}
+  table.dados td {{ padding: 6px; border-bottom: 1px solid {LINHA}; }}
+  table.dados tr:nth-child(even) td {{ background: #fbf9fd; }}
+  .num {{ text-align: right; }}
+  .paga {{ color: #2e7d32; }} .atrasada {{ color: #c62828; }} .pendente {{ color: {SUAVE}; }}
+  .vazio {{ color: {SUAVE}; font-style: italic; padding: 10px 0; }}
+  .rodape {{ position: fixed; bottom: -0.9cm; width: 100%; text-align: center;
+            color: {SUAVE}; font-size: 9px; }}
 """
 
 
@@ -144,22 +154,24 @@ def montar_html_resumo(resumo, rotulos: dict[str, str], nome_vendedor: str) -> s
         f"<tr><td>{rotulo}</td><td class='n'>{resumo.respostas.get(chave, 0)}</td></tr>"
         for chave, rotulo in rotulos.items()
     )
+    lista_respostas = _tabela_respostas(resumo.detalhes)
     return f"""<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <style>
   @page {{ size: A4; margin: 18mm; }}
-  body {{ font-family: Helvetica, Arial, sans-serif; color: #1c2b23; }}
-  h1 {{ font-size: 20pt; margin: 0 0 2mm; color: #1f824d; }}
-  .sub {{ color: #5f7369; font-size: 10pt; margin: 0 0 8mm; }}
+  body {{ font-family: Helvetica, Arial, sans-serif; color: {TINTA}; }}
+  h1 {{ font-size: 20pt; margin: 0 0 2mm; color: {ROXO}; }}
+  .sub {{ color: {SUAVE}; font-size: 10pt; margin: 0 0 8mm; }}
   table {{ width: 100%; border-collapse: collapse; margin-bottom: 6mm; }}
-  td, th {{ text-align: left; padding: 2.5mm 2mm; border-bottom: 1px solid #e3ebe6;
+  td, th {{ text-align: left; padding: 2.5mm 2mm; border-bottom: 1px solid {LINHA};
            font-size: 11pt; }}
   .n {{ text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }}
-  h2 {{ font-size: 12pt; margin: 6mm 0 2mm; color: #29945b; }}
-  .vazio {{ color: #5f7369; font-style: italic; }}
+  h2 {{ font-size: 12pt; margin: 6mm 0 2mm; color: {ROXO_MEDIO}; }}
+  .vazio {{ color: {SUAVE}; font-style: italic; }}
+  th {{ font-size: 9pt; color: {SUAVE}; text-transform: uppercase; }}
 </style></head><body>
   <h1>Resumo do dia {dia}</h1>
-  <p class="sub">{nome_vendedor} · TáEmDia</p>
+  <p class="sub">{escape(nome_vendedor)} · TáEmDia</p>
 
   {"<p class='vazio'>Nenhuma atividade registrada neste dia.</p>" if not resumo.houve_atividade else f'''
   <table>
@@ -172,5 +184,22 @@ def montar_html_resumo(resumo, rotulos: dict[str, str], nome_vendedor: str) -> s
 
   <h2>Respostas recebidas</h2>
   <table>{linhas_respostas}</table>
+  {lista_respostas}
   '''}
 </body></html>"""
+
+
+def _tabela_respostas(detalhes) -> str:
+    """Uma linha por resposta: cliente, WhatsApp, horário e resposta (RF: resumo diário)."""
+    if not detalhes:
+        return "<h2>Respostas do dia</h2><p class='vazio'>Nenhuma resposta neste dia.</p>"
+    linhas = "".join(
+        f"<tr><td>{escape(d.cliente)}</td><td>{escape(d.whatsapp)}</td>"
+        f"<td>{escape(d.horario)}</td><td>{escape(d.resposta)}</td></tr>"
+        for d in detalhes
+    )
+    return (
+        "<h2>Respostas do dia</h2><table>"
+        "<tr><th>Cliente</th><th>WhatsApp</th><th>Horário</th><th>Resposta</th></tr>"
+        + linhas + "</table>"
+    )

@@ -171,6 +171,23 @@ class RespostaRepository:
         )
         return list(self.db.scalars(stmt))
 
+    def do_dia_com_cliente(self, vendedor_id: uuid.UUID, dia: date) -> list[tuple]:
+        """(nome, whatsapp, recebido_em, opção) de cada resposta do dia, para o
+        PDF do resumo. Mesma janela de Brasília de `do_dia`."""
+        inicio, fim = janela_utc_do_dia(dia)
+        stmt = (
+            select(Cliente.nome, Cliente.whatsapp_numero,
+                   RespostaDevedor.recebido_em, RespostaDevedor.opcao)
+            .join(Cliente, RespostaDevedor.cliente_id == Cliente.id)
+            .where(
+                RespostaDevedor.vendedor_id == vendedor_id,
+                Cliente.vendedor_id == vendedor_id,
+                RespostaDevedor.recebido_em >= inicio,
+                RespostaDevedor.recebido_em < fim,
+            )
+        )
+        return [tuple(l) for l in self.db.execute(stmt)]
+
 
 class CobrancaParcelaRepository:
     """Consultas de parcelas usadas pelo motor de cobrança."""

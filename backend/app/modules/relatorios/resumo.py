@@ -6,8 +6,12 @@ WhatsApp, a tela e o PDF) usem o mesmo cálculo, em vez de cada uma repetir a
 conta e discordarem com o tempo.
 """
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Iterable
+from zoneinfo import ZoneInfo
+
+from app.modules.clientes.regras import formatar_telefone
+from app.modules.cobrancas.regras import FUSO_BRASILIA
 
 #: Quantos dias para trás a consulta alcança, contando hoje (RN-R01).
 DIAS_DA_JANELA = 7
@@ -23,6 +27,15 @@ OPCOES = tuple(ROTULO_OPCAO)
 
 
 @dataclass(frozen=True)
+class RespostaDoDia:
+    """Uma linha da lista de respostas do PDF do resumo, já pronta para exibir."""
+    cliente: str
+    whatsapp: str
+    horario: str
+    resposta: str
+
+
+@dataclass(frozen=True)
 class ResumoDoDia:
     dia: date
     cobrancas_enviadas: int
@@ -31,6 +44,8 @@ class ResumoDoDia:
     valor_recebido: float
     respostas: dict[str, int] = field(default_factory=dict)
     sem_resposta: int = 0
+    #: Cada resposta do dia, em ordem de horário (usada pelo PDF).
+    detalhes: tuple[RespostaDoDia, ...] = ()
 
     @property
     def houve_atividade(self) -> bool:
@@ -90,6 +105,35 @@ def consolidar(
         respostas=contagem,
         sem_resposta=len(receberam - responderam),
     )
+
+
+def respostas_detalhadas(registros: Iterable) -> list[RespostaDoDia]:
+    """Lista as respostas do dia para o PDF do resumo (RF: resumo diário).
+
+    Recebe (nome, whatsapp, recebido_em em UTC sem fuso, opção). O horário sai
+    no de Brasília: a resposta das 22h10 é gravada como 1h10 do dia seguinte.
+    """
+    utc = ZoneInfo("UTC")
+    linhas = []
+    for nome, whatsapp, recebido_em, opcao in sorted(registros, key=lambda r: r[2]):
+        hora = recebido_em.replace(tzinfo=utc).astimezone(FUSO_BRASILIA)
+        linhas.append(RespostaDoDia(
+            cliente=nome,
+            whatsapp=formatar_telefone(whatsapp),
+            horario=hora.strftime("%H:%M"),
+            resposta=ROTULO_OPCAO.get(opcao, opcao),
+        ))
+    return linhas
+
+
+def texto_das_respostas(detalhes: Iterable[RespostaDoDia]) -> list[str]:
+    """As respostas do dia em linhas de texto, para o corpo do e-mail."""
+    detalhes = list(detalhes)
+    if not detalhes:
+        return ["Respostas do dia", "Nenhuma resposta neste dia."]
+    return ["Respostas do dia"] + [
+        f"• {d.horario} · {d.cliente} · {d.whatsapp} · {d.resposta}" for d in detalhes
+    ]
 
 
 def numero_do_resumo(configurado: str | None, do_agente: str | None) -> str | None:

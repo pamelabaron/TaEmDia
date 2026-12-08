@@ -178,6 +178,26 @@ class TestResumoPorEmail:
         assert anexos[0].nome == f"resumo-{HOJE.isoformat()}.pdf"
         assert anexos[0].conteudo.startswith(b"%PDF")
 
+    def test_o_texto_traz_cada_resposta_com_cliente_horario_e_resposta(
+            self, agente, correio_simulado, db, vendedor):
+        """O e-mail é completo: quem respondeu, de qual número, a que horas e o quê."""
+        from app.modules.clientes.models import Cliente
+        from app.modules.cobrancas.models import RespostaDevedor
+
+        cliente = Cliente(vendedor_id=vendedor.id, nome="Rosangela", whatsapp_numero="5547999990001")
+        db.add(cliente)
+        db.commit()
+        # O dia de Brasília começa às 3h UTC: mais 17 horas são 17h em Brasília.
+        inicio, _ = janela_utc_do_dia(HOJE)
+        db.add(RespostaDevedor(vendedor_id=vendedor.id, cliente_id=cliente.id,
+                               opcao="1_ja_paguei", recebido_em=inicio + timedelta(hours=17)))
+        db.commit()
+
+        agente.enviar_resumo_por_email(vendedor.id, "v@exemplo.com", HOJE, "Pâmela")
+        _, _, texto, _ = correio_simulado.enviados[0]
+        assert "Respostas do dia" in texto
+        assert "17:00 · Rosangela · (47) 99999-0001 · Já paguei" in texto
+
     def test_dia_parado_nao_gera_envio(self, agente, correio_simulado, vendedor):
         assert agente.enviar_resumo_por_email(vendedor.id, "v@exemplo.com", HOJE, "Pâmela") is None
         assert correio_simulado.enviados == []

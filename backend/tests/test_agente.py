@@ -138,6 +138,15 @@ class TestResumoDiario:
         assert "Já paguei: 1" in texto
         assert "Vou pagar hoje: 0" in texto
 
+    def test_resumo_traz_cada_resposta_com_cliente_e_numero(self, agente, cenario, vendedor):
+        """O PDF do resumo lista quem respondeu, de qual número e o quê."""
+        agente.processar_resposta(cenario["venda"].vendedor_id, NUMERO, "1")
+        (linha,) = agente.dados_do_resumo(vendedor.id, HOJE).detalhes
+        assert linha.cliente == "Rosangela"
+        assert linha.whatsapp == "(47) 99999-0001"
+        assert linha.resposta == "Já paguei"
+        assert len(linha.horario) == 5
+
     def test_envio_do_resumo_registra_no_historico(self, agente, cenario, db, vendedor, whatsapp):
         cenario["parcelas"][0].data_pagamento = HOJE
         db.commit()
