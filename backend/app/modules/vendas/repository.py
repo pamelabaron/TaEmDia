@@ -1,9 +1,10 @@
 """Acesso ao banco para vendas e parcelas. Sempre filtra por vendedor_id (isolamento)."""
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session, selectinload
 
+from app.modules.cobrancas.models import CobrancaLog, RespostaDevedor
 from app.modules.vendas.models import Parcela, Venda
 
 
@@ -36,6 +37,26 @@ class VendaRepository:
 
     def salvar(self) -> None:
         self.db.commit()
+
+    def salvar_edicao(self, venda: Venda, removidas: list[Parcela]) -> Venda:
+        """Grava a venda editada e apaga as parcelas que deixaram de existir.
+
+        O histórico de cobranças e as respostas que apontavam para uma parcela
+        apagada continuam guardados, só sem a ligação com ela. Sem isso, o
+        banco recusaria apagar a parcela que já tinha recebido um lembrete.
+        """
+        ids = [p.id for p in removidas]
+        if ids:
+            self.db.execute(update(CobrancaLog).where(CobrancaLog.parcela_id.in_(ids))
+                            .values(parcela_id=None))
+            self.db.execute(update(RespostaDevedor).where(RespostaDevedor.parcela_id.in_(ids))
+                            .values(parcela_id=None))
+            for parcela in removidas:
+                # delete-orphan: sair da lista da venda apaga a parcela.
+                venda.parcelas.remove(parcela)
+        self.db.commit()
+        self.db.refresh(venda)
+        return venda
 
 
 class ParcelaRepository:

@@ -1,0 +1,7 @@
+// Só nos testes. As telas animam a chegada dos blocos (styles.scss), e um
+// teste que mede posição, tamanho ou contraste no meio da animação mede um
+// quadro de passagem. Sem movimento, a medida pega sempre o estado final.
+*, *::before, *::after {
+  animation: none !important;
+  transition: none !important;
+}

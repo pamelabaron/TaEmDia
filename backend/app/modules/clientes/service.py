@@ -6,6 +6,9 @@ from app.modules.clientes.repository import ClienteRepository
 from app.modules.clientes.schemas import ClienteCreate, ClienteUpdate
 
 
+CAMPOS_QUE_PODEM_FICAR_VAZIOS = ("cpf", "endereco")
+
+
 class WhatsappDuplicadoError(Exception):
     """Já existe um cliente com esse número nesta conta (RF05/RN04/RN05)."""
 
@@ -22,8 +25,19 @@ class ClienteService:
         return self.repo.listar(vendedor_id)
 
     def cadastrar(self, vendedor_id: uuid.UUID, dados: ClienteCreate) -> Cliente:
-        if self.repo.buscar_por_whatsapp(vendedor_id, dados.whatsapp_numero):
+        existente = self.repo.buscar_por_whatsapp(vendedor_id, dados.whatsapp_numero)
+        if existente is not None and existente.ativo:
             raise WhatsappDuplicadoError()
+        if existente is not None:
+            # Cliente removido antes (remover só desativa, para o histórico
+            # ficar). Cadastrar de novo traz o mesmo cliente de volta, com os
+            # dados de agora, em vez de recusar por um número "já usado" que a
+            # vendedora não enxerga em lugar nenhum.
+            existente.ativo = True
+            existente.nome = dados.nome
+            existente.cpf = dados.cpf
+            existente.endereco = dados.endereco
+            return self.repo.salvar(existente)
         cliente = Cliente(
             vendedor_id=vendedor_id,
             nome=dados.nome,
@@ -38,6 +52,10 @@ class ClienteService:
         if not cliente or not cliente.ativo:
             raise ClienteNaoEncontradoError()
         for campo, valor in dados.model_dump(exclude_unset=True).items():
+            # Só CPF e endereço podem ser apagados. Nome e as duas chaves não
+            # aceitam vazio no banco: um "null" neles derrubava a API.
+            if valor is None and campo not in CAMPOS_QUE_PODEM_FICAR_VAZIOS:
+                continue
             setattr(cliente, campo, valor)
         return self.repo.salvar(cliente)
 
