@@ -69,8 +69,9 @@ const PASSOS: Passo[] = [
         <div class="capa-texto">
           <h1>Você vende.<br><span class="destaque">A gente cobra.</span></h1>
           <p class="subtitulo">
-            O TáEmDia lembra seus clientes das parcelas pelo WhatsApp, no dia certo,
-            e te conta quem pagou.
+            O TáEmDia envia automaticamente aos clientes, pelo WhatsApp, a cobrança
+            de cada venda no vencimento e informa ao vendedor quais pagamentos
+            foram realizados.
           </p>
           <button mat-flat-button color="primary" class="btn-grande" (click)="entrar()">
             <mat-icon>login</mat-icon> Continuar com Google
